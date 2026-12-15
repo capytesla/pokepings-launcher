@@ -43,7 +43,7 @@ scenario('launch 6 on a link: six windows, separate cookies, still there after a
 scenario('launching from the launcher window: link, number, button', async ({ start, site }) => {
   const app = await start();
   const page = await app.launcher();
-  await page.getByRole('textbox', { name: /link/i }).first().fill(site.url('/page/ui'));
+  await page.getByRole('textbox', { name: 'Link', exact: true }).fill(site.url('/page/ui'));
   await page.getByRole('spinbutton').first().fill('2');
   await page.getByRole('button', { name: /^(launch|open)\b/i }).first().click();
   const list = await app.untilBrowsers(2);

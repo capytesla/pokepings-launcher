@@ -4,6 +4,8 @@ const os = require('node:os');
 const { app, BrowserWindow, screen, session, shell, dialog } = require('electron');
 
 if (process.env.POKEPINGS_DATA_DIR) app.setPath('userData', path.resolve(process.env.POKEPINGS_DATA_DIR));
+// The portable EXE keeps its data next to itself, so it can live on a USB stick.
+else if (process.env.PORTABLE_EXECUTABLE_DIR) app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'PokePings Launcher Data'));
 
 const { Store } = require('./store');
 const { BrowserManager } = require('./browser/manager');
@@ -19,7 +21,6 @@ const MB_PER_BROWSER = 220;
 let launcherWindow = null;
 let store, manager, launcher, keeper;
 let pushTimer = null;
-let quitting = false;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -106,7 +107,7 @@ function start() {
     store,
     prepareSession(ses) {
       security.prepareSession(ses, { getWindow: () => BrowserWindow.getFocusedWindow() ?? undefined });
-      internalPages.handle(ses, { getLinks: () => store.links });
+      internalPages.handle(ses, { getLinks: () => store.links, getSearch: () => store.settings.search });
     },
     onOpenLauncher: showLauncher,
   });
@@ -125,17 +126,16 @@ function start() {
   keeper.start();
   showLauncher();
   if (keeper.previous && store.settings.restoreOnStart) {
-    const previous = keeper.previous;
-    keeper.discardPrevious();
-    launcher.restore(previous.windows).catch((e) => console.error('Restore failed:', e));
+    // The keeper only forgets the old session once the restore has finished, so a crash midway loses nothing.
+    keeper.restorePrevious((windows) => launcher.restore(windows)).catch((e) => console.error('Restore failed:', e));
   }
 }
 
 // Closing the launcher leaves the browsers alone; the app ends when the last window is gone.
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
-  if (quitting || !keeper) return;
-  quitting = true;
+  if (!keeper) return;
+  launcher.cancel();
   store.flush();
   keeper.markClean();
 });

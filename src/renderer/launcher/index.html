@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokePings Launcher</title>
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="launcher.css">
+<!-- Classic scripts, not modules: modules stop loading from file:// if Electron's file-privileges fuse is turned off. -->
+<script defer src="util.js"></script>
+<script defer src="board.js"></script>
+<script defer src="panel.js"></script>
+<script defer src="profiles.js"></script>
+<script defer src="launcher.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-windows" viewBox="0 0 16 16"><rect x="1.75" y="4.75" width="9.5" height="8.5" rx="1.5"/><path d="M4.75 4.5V4a1.5 1.5 0 0 1 1.5-1.5h6.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1.25M1.75 7.5h9.5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.75h6.5M12.5 4.75H14M2 11.25h1.5M7.5 11.25H14"/><circle cx="10.5" cy="4.75" r="1.75"/><circle cx="5.5" cy="11.25" r="1.75"/></symbol>
+  <symbol id="i-front" viewBox="0 0 16 16"><rect x="5.75" y="5.75" width="8.5" height="8.5" rx="1.5"/><path d="M3.25 10.25a1.5 1.5 0 0 1-1.5-1.5v-5.5a1.5 1.5 0 0 1 1.5-1.5h5.5a1.5 1.5 0 0 1 1.5 1.5"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 16 16"><path d="M13.25 8a5.25 5.25 0 1 1-1.6-3.77L13.25 5.75M13.25 2.5v3.25H10"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 16 16"><path d="M3 8h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.75 4.25h10.5M6 4.25v-1a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1M4 4.25l.6 8.1a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4l.6-8.1"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 16 16"><path d="m6.25 13.25-3.8-3.8a1.2 1.2 0 0 1 0-1.7l5.3-5.3a1.2 1.2 0 0 1 1.7 0l3.8 3.8a1.2 1.2 0 0 1 0 1.7l-5.3 5.3zM5.25 5l5.5 5.5M6.25 13.25H13.5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.25v9.5L12.5 8z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 16 16"><path d="M4 5.75h8M4 10.25h8"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M2.5 8h10.25M8.75 4l4 4-4 4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5"/><path d="M8 2.75v10.5M2.25 8h11.5"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2.5 14.25 13.25H1.75zM8 6.75v3M8 11.5v.01"/></symbol>
+  <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77L2.75 5.75M2.75 2.5v3.25H6M8 5.25V8l2 1.25"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.75h3.75V6.5M13 3 7.75 8.25"/></symbol>
+</svg>
+
+<header class="titlebar">
+  <div class="brand">
+    <img src="../shared/img/logo-96.png" alt="" width="25" height="22">
+    <span class="wordmark">Poke<span>Pings</span></span>
+  </div>
+  <div class="titlebar-actions">
+    <button type="button" class="btn quiet" id="btn-profiles" aria-expanded="false" aria-controls="profiles"><svg class="i" aria-hidden="true"><use href="#i-windows"/></svg>Profiles</button>
+    <button type="button" class="btn quiet" id="btn-settings" aria-expanded="false" aria-controls="settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</button>
+  </div>
+</header>
+
+<section class="recover" id="recover" aria-label="Last session" hidden>
+  <svg class="i" aria-hidden="true"><use href="#i-history"/></svg>
+  <p id="recover-text" role="status"></p>
+  <button type="button" class="btn light" id="recover-yes"></button>
+  <button type="button" class="btn on-purple" id="recover-no">Dismiss</button>
+  <p class="recover-error" id="recover-error" role="alert" hidden></p>
+</section>
+
+<main class="layout">
+
+  <section class="stage" id="board-view" aria-label="Browsers">
+    <div class="bar">
+      <p class="legend" id="legend"></p>
+      <div class="group" id="group" role="group" aria-label="All open browsers" hidden>
+        <button type="button" class="btn quiet" id="all-send" title="Every open browser goes to the link in the launch panel"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><span>Send link<span class="wide"> to all</span></span></button>
+        <button type="button" class="btn quiet" id="all-reload" title="Reload every open browser"><svg class="i" aria-hidden="true"><use href="#i-reload"/></svg><span>Reload<span class="wide"> all</span></span></button>
+        <button type="button" class="btn quiet" id="all-front" title="Bring every open browser to the front"><svg class="i" aria-hidden="true"><use href="#i-front"/></svg><span>To front</span></button>
+        <button type="button" class="btn quiet" id="all-arrange"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>Arrange</span></button>
+        <button type="button" class="btn quiet" id="all-close" title="Close every open browser"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span>Close<span class="wide"> all</span></span></button>
+      </div>
+    </div>
+    <p class="error strip" id="board-error" role="alert" hidden></p>
+    <div class="scroll" id="board-scroll">
+      <ul class="board" id="board" aria-label="Browsers, arrow keys move between them"></ul>
+    </div>
+  </section>
+
+  <section class="stage" id="profiles" aria-labelledby="profiles-title" hidden>
+    <div class="bar" id="profiles-bar">
+      <h1 id="profiles-title" tabindex="-1">Profiles</h1>
+      <form class="add" id="add-form" novalidate>
+        <label class="sr" for="add-count">How many profiles to add</label>
+        <input class="field tiny" id="add-count" type="number" min="1" max="100" value="1">
+        <button class="btn" type="submit" id="add-go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+      </form>
+      <button type="button" class="btn quiet" id="profiles-done">Done</button>
+    </div>
+    <div class="bar" id="bulk-bar" role="group" aria-label="Selected profiles" hidden>
+      <p id="bulk-count"></p>
+      <button type="button" class="btn quiet" id="bulk-pause"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><span></span></button>
+      <button type="button" class="btn quiet" id="bulk-clear"><svg class="i" aria-hidden="true"><use href="#i-eraser"/></svg>Clear data</button>
+      <button type="button" class="btn quiet danger" id="bulk-delete"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+      <button type="button" class="btn quiet" id="bulk-none">Deselect</button>
+    </div>
+    <p class="error strip" id="profiles-error" role="alert" hidden></p>
+    <div class="row row-head" id="row-head">
+      <span></span>
+      <input type="checkbox" class="check" id="select-all" aria-label="Select all profiles">
+      <span></span>
+      <span>Name</span>
+      <span>Own link</span>
+    </div>
+    <div class="scroll" id="rows-scroll">
+      <ol class="rows" id="rows" aria-label="Profiles, in the order they open"></ol>
+      <p class="empty" id="rows-empty" hidden>No profiles yet. Launching makes them for you, or add some here to name them first.</p>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Launch">
+    <form class="panel-body" id="launch-form" novalidate>
+      <div class="block">
+        <div class="block-head">
+          <label for="link">Link</label>
+          <button type="button" class="text-btn" id="link-save">Save link</button>
+        </div>
+        <input class="field mono" id="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="poke-pings.com" aria-describedby="link-error">
+        <p class="error" id="link-error" role="alert" hidden></p>
+        <div class="name-link" id="name-link" hidden>
+          <label class="sr" for="name-link-input">Name for this link</label>
+          <input class="field" id="name-link-input" type="text" maxlength="60" autocomplete="off">
+          <button type="button" class="btn" id="name-link-save">Save</button>
+        </div>
+        <ul class="links" id="links" aria-label="Saved links"></ul>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><label for="count">Browsers</label></div>
+        <div class="count">
+          <input id="count" type="number" min="1" max="100" step="1" aria-describedby="count-error">
+          <button type="button" class="icon-btn" id="count-less" aria-label="One fewer"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <button type="button" class="icon-btn" id="count-more" aria-label="One more"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
+        <input class="slider" id="count-slider" type="range" min="1" max="100" step="1" aria-label="Browsers">
+        <p class="error" id="count-error" role="alert" hidden></p>
+      </div>
+
+      <fieldset class="block">
+        <legend class="block-head">Layout</legend>
+        <div class="layouts" id="layouts">
+          <label title="Every window full screen, one on top of the other"><input type="radio" name="layout" value="stack"><svg class="plan" aria-hidden="true"></svg><span>Stack</span></label>
+          <label title="Side by side, filling the screen"><input type="radio" name="layout" value="grid"><svg class="plan" aria-hidden="true"></svg><span>Grid</span></label>
+          <label title="Stepped, so every tab strip can be clicked"><input type="radio" name="layout" value="cascade"><svg class="plan" aria-hidden="true"></svg><span>Cascade</span></label>
+        </div>
+      </fieldset>
+
+      <div class="block" id="display-block" hidden>
+        <div class="block-head"><label for="display">Monitor</label></div>
+        <select class="field" id="display"></select>
+      </div>
+    </form>
+
+    <section class="panel-body" id="settings" aria-labelledby="settings-title" hidden>
+      <div class="settings-head">
+        <h1 id="settings-title" tabindex="-1">Settings</h1>
+        <button type="button" class="btn quiet" id="settings-done">Done</button>
+      </div>
+      <div class="block">
+        <div class="block-head"><label for="delay">Wait between browsers</label><output id="delay-out" for="delay"></output></div>
+        <input class="slider" id="delay" type="range" min="0" max="5000" step="100">
+      </div>
+      <div class="block switches">
+        <label class="switch"><span>Reopen the last session when the app starts</span><input type="checkbox" role="switch" id="set-restore"></label>
+        <label class="switch"><span>Ask before closing all browsers</span><input type="checkbox" role="switch" id="set-confirm"></label>
+      </div>
+      <div class="block">
+        <div class="block-head"><label for="set-search">Address bar searches with</label></div>
+        <select class="field" id="set-search">
+          <option value="duckduckgo">DuckDuckGo</option>
+          <option value="google">Google</option>
+          <option value="bing">Bing</option>
+        </select>
+      </div>
+      <p class="error" id="settings-error" role="alert" hidden></p>
+      <div class="block">
+        <h2 class="block-head">Your setup</h2>
+        <div class="pair">
+          <button type="button" class="btn" id="set-export">Export</button>
+          <button type="button" class="btn" id="set-import">Import</button>
+        </div>
+        <p class="hint">Settings, saved links and profiles, without any logins. Importing replaces your settings and links.</p>
+        <p class="error" id="setup-error" role="alert" hidden></p>
+        <p class="hint told" id="setup-note" role="status" hidden></p>
+      </div>
+      <div class="block about">
+        <button type="button" class="text-btn" id="open-data">Open data folder</button>
+        <button type="button" class="text-btn" id="open-site">Website<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></button>
+        <button type="button" class="text-btn" id="open-source">Source code<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></button>
+        <p class="error" id="about-error" role="alert" hidden></p>
+        <p class="hint" id="version"></p>
+      </div>
+    </section>
+
+    <div class="panel-foot">
+      <p class="error" id="launch-error" role="alert" hidden></p>
+      <p class="note" id="note"></p>
+      <button type="submit" form="launch-form" class="launch" id="launch" aria-keyshortcuts="Control+Enter" title="Ctrl+Enter">
+        <i class="launch-fill" id="launch-fill"></i><span id="launch-label"></span><span class="launch-progress" id="launch-progress"></span>
+      </button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog">
+    <h1 id="confirm-title"></h1>
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button class="btn" value="no" autofocus>Cancel</button>
+      <button class="btn solid-danger" value="yes" id="confirm-yes"></button>
+    </div>
+  </form>
+</dialog>
+
+<div id="colors" popover role="group" aria-label="Profile colour"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+</body>
+</html>

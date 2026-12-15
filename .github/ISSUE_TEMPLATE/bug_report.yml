@@ -1,0 +1,65 @@
+name: Something is not working
+description: The app crashed, froze, or did something you did not expect.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please do not paste passwords, cookies or anything else private.
+        This is a public page. For a security problem, use the private report link instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: What you clicked or typed, in order. Include the link you opened if you can share it.
+      placeholder: |
+        1. Set the number of browsers to 10
+        2. Pressed launch
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in the app, and in the name of the file you downloaded.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which file did you use
+      options:
+        - Installer (Setup)
+        - Portable
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: scale
+    attributes:
+      label: How many browsers were open, and how much memory your PC has
+      placeholder: "20 browsers, 16 GB"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots help. Check them for private details first.

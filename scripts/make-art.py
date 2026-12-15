@@ -1,4 +1,4 @@
-"""Rebuilds build/icon.ico and the installer bitmaps from build/logo-256.png.
+"""Rebuilds build/icon.ico, the installer bitmaps and the portable splash from build/logo-source.png.
 
 Only needed when the logo changes; the results are committed.
 Needs Python 3 with Pillow:  python scripts/make-art.py
@@ -16,7 +16,7 @@ FONTS = ROOT / 'src/renderer/shared/fonts'
 # From src/renderer/shared/tokens.css
 BG, TEXT, MUTED, PURPLE, LAVENDER = '#0b0915', '#f3f1fa', '#a8a3bd', '#6b45f5', '#a9a5f6'
 
-logo = Image.open(BUILD / 'logo-256.png').convert('RGBA')
+logo = Image.open(BUILD / 'logo-source.png').convert('RGBA')
 
 
 def square(image):
@@ -35,7 +35,7 @@ def icon(size):
     if size >= 40:
         return resize(square(logo), (size, size))
     # Small sizes drop the wing tips so the ball and its orb stay readable.
-    small = resize(square(logo.crop((34, 10, 256, 223))), (size, size))
+    small = resize(square(logo.crop((round(logo.width * .13), round(logo.height * .04), logo.width, logo.height))), (size, size))
     rgb = small.convert('RGB').filter(ImageFilter.UnsharpMask(0.6, 60, 0))
     rgb.putalpha(small.getchannel('A'))
     return rgb
@@ -84,15 +84,27 @@ def paste_logo(canvas, width, x, y):
 
 
 def sidebar():
-    # 164 x 314 is the size NSIS draws at 100 % scaling.
-    canvas = Image.new('RGB', (164, 314), BG)
+    # 164 x 314 is the size NSIS draws at 100 % scaling. Drawn larger, then reduced, for smooth edges.
+    scale = 4
+    size = (164 * scale, 314 * scale)
+    canvas = Image.new('RGB', size, BG)
+    glow = Image.new('L', size)
+    draw = ImageDraw.Draw(glow)
+    draw.ellipse([v * scale for v in (70, -90, 250, 60)], fill=150)
+    draw.ellipse([v * scale for v in (-80, 270, 100, 400)], fill=170)
+    glow = glow.filter(ImageFilter.GaussianBlur(34 * scale))
+    canvas.paste(PURPLE, (0, 0), glow)
+    # The banner's ring, cut off by the bottom corner.
+    ring = Image.new('L', size)
+    ImageDraw.Draw(ring).ellipse([v * scale for v in (78, 248, 228, 398)], outline=170, width=15 * scale)
+    canvas.paste(PURPLE, (0, 0), ring)
+    canvas = canvas.resize((164, 314), Image.LANCZOS)
     draw = ImageDraw.Draw(canvas)
-    paste_logo(canvas, 104, 28, 84)
-    wordmark(draw, 82, 212, 25, TEXT, LAVENDER, centred=True)
+    paste_logo(canvas, 104, 28, 72)
+    wordmark(draw, 82, 200, 25, TEXT, LAVENDER, centred=True)
     font = ImageFont.truetype(str(FONTS / 'plus-jakarta-sans.woff2'), 12)
     font.set_variation_by_axes([500])
-    draw.text((82, 232), 'Launcher', font=font, fill=MUTED, anchor='ms')
-    draw.rectangle((0, 311, 163, 313), fill=PURPLE)
+    draw.text((82, 220), 'Launcher', font=font, fill=MUTED, anchor='ms')
     return canvas
 
 
@@ -104,7 +116,21 @@ def header():
     return canvas
 
 
+def splash():
+    # Shown by the portable EXE while it unpacks, which takes a few seconds.
+    canvas = Image.new('RGB', (420, 180), BG)
+    draw = ImageDraw.Draw(canvas)
+    paste_logo(canvas, 72, 40, 58)
+    wordmark(draw, 132, 92, 30, TEXT, LAVENDER)
+    font = ImageFont.truetype(str(FONTS / 'plus-jakarta-sans.woff2'), 13)
+    font.set_variation_by_axes([500])
+    draw.text((133, 116), 'Starting the launcher', font=font, fill=MUTED, anchor='ls')
+    draw.rectangle((0, 0, 419, 179), outline='#241f37')
+    return canvas
+
+
 if __name__ == '__main__':
     write_ico(BUILD / 'icon.ico', [16, 20, 24, 32, 40, 48, 64, 128, 256])
     sidebar().save(BUILD / 'installerSidebar.bmp')
     header().save(BUILD / 'installerHeader.bmp')
+    splash().save(BUILD / 'portableSplash.bmp')

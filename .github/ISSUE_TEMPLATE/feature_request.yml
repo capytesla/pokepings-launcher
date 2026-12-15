@@ -1,0 +1,26 @@
+name: Idea or request
+description: Something you would like the app to do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project will not add fingerprint spoofing, proxies, captcha or queue tricks, page automation,
+        or anything that makes the app go online by itself. Requests for those will be closed.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: Describe the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How you manage today

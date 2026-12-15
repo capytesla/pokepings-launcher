@@ -25,7 +25,7 @@ class SessionKeeper {
     this._written = null;
     this._timer = null;
     this._restoring = false;
-    this._closingAll = false;
+    this._meant = new Set(); // profiles that "Close all" is closing
     this._quitting = false;
     this._started = false;
   }
@@ -47,11 +47,10 @@ class SessionKeeper {
     // "Close all" is the one mass close that is meant. Any other may be Windows ending the app (see markClean).
     const closeAll = manager.closeAll.bind(manager);
     manager.closeAll = async (...args) => {
-      this._closingAll = true;
+      this._meant = new Set(manager.openIds());
       try {
         return await closeAll(...args);
       } finally {
-        this._closingAll = false;
         this._save();
       }
     };
@@ -123,10 +122,14 @@ class SessionKeeper {
       this._watchQuit();
       return;
     }
+    this._gone(id);
+    this._saveSoon(WRITE_DELAY_MS);
+  }
+
+  _gone(id) {
     const window = this._windows.get(id);
     this._windows.delete(id);
-    if (window && !this._closingAll) this._closed.set(id, { window, at: Date.now() });
-    this._saveSoon(WRITE_DELAY_MS);
+    if (!this._meant.delete(id) && window) this._closed.set(id, { window, at: Date.now() });
   }
 
   // Not restarted by later changes, or a long launch would never be written.
@@ -158,6 +161,8 @@ class SessionKeeper {
     for (const [id, { at }] of this._closed) {
       if (open.has(id) || Math.abs(now - at) >= CLOSED_GRACE_MS) this._closed.delete(id);
     }
+    // The app can be told to quit before the manager reports its last window closed.
+    for (const id of [...this._windows.keys()]) if (!open.has(id)) this._gone(id);
     this._windows = open;
   }
 
@@ -261,7 +266,7 @@ function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const handle = fs.openSync(temporary, 'w');
   try {
-    fs.writeSync(handle, text);
+    fs.writeFileSync(handle, text);
     fs.fsyncSync(handle); // without it a power cut can leave an empty file behind the rename
   } finally {
     fs.closeSync(handle);

@@ -1,0 +1,31 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+// Sandboxed preloads cannot load other files, so this list is repeated in src/main/ipc.js. A unit test compares them.
+const METHODS = [
+  'getState', 'launch', 'cancelLaunch', 'saveSettings', 'addLink', 'removeLink',
+  'createProfiles', 'updateProfile', 'removeProfiles', 'reorderProfiles', 'clearProfileData',
+  'openBrowser', 'focusBrowser', 'closeBrowser', 'reloadBrowser',
+  'closeAll', 'reloadAll', 'navigateAll', 'focusAll', 'arrange',
+  'restoreSession', 'dismissSession',
+  'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
+];
+
+async function invoke(channel, args) {
+  try {
+    return await ipcRenderer.invoke(channel, ...args);
+  } catch (error) {
+    throw new Error(String(error?.message ?? error).replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, ''));
+  }
+}
+
+const api = Object.fromEntries(METHODS.map((name) => [name, (...args) => invoke(`launcher:${name}`, args)]));
+
+api.onState = (callback) => {
+  if (typeof callback !== 'function') throw new TypeError('onState needs a function.');
+  const listener = (_event, state) => callback(state);
+  ipcRenderer.on('launcher:state', listener);
+  return () => { ipcRenderer.removeListener('launcher:state', listener); };
+};
+
+contextBridge.exposeInMainWorld('pokepings', api);

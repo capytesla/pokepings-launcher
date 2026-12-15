@@ -2,7 +2,7 @@
 // Usage: node scripts/smoke-packed.mjs [path to the EXE]   (default: dist/win-unpacked)
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -31,14 +31,15 @@ for (const [name, state] of Object.entries(expected)) {
 console.log('Fuses are set.');
 
 const dir = path.dirname(exe);
-for (const name of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) {
+for (const name of ['LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'LICENSE.electron.txt', 'LICENSES.chromium.html']) {
   assert.ok(existsSync(path.join(dir, name)), `${name} is missing from the package`);
 }
 const asar = createRequire(createRequire(import.meta.url).resolve('electron-builder'))('@electron/asar');
 const extra = asar.listPackage(path.join(dir, 'resources/app.asar'))
   .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => !/^\/(src(\/.*)?|package\.json|LICENSE)$/.test(file));
+  .filter((file) => !/^\/(src(\/.*)?|package\.json)$/.test(file));
 assert.deepEqual(extra, [], 'Unexpected files in app.asar');
+assert.deepEqual(readdirSync(path.join(dir, 'resources')), ['app.asar'], 'Unexpected files in resources');
 console.log('Package contents are as expected.');
 
 const dataDir = mkdtempSync(path.join(os.tmpdir(), 'pokepings-smoke-'));

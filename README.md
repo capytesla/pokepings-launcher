@@ -1,0 +1,142 @@
+<p align="center"><img src="docs/banner.jpg" alt="PokePings" width="100%"></p>
+
+# PokePings Launcher
+
+PokePings Launcher is a Windows app that opens one link in as many separate browsers as you choose, each with its own saved logins.
+
+![The PokePings Launcher window](docs/screenshot.png)
+
+The browser is built in. You do not need Chrome or anything else installed.
+
+PokePings Launcher is unofficial. It is not affiliated with or endorsed by Nintendo, The Pokémon Company or any retailer.
+
+## Download
+
+Get the latest version from the [Releases page](https://github.com/OWNER_PLACEHOLDER/pokepings-launcher/releases/latest). There are two files. Pick one.
+
+| File | What it is |
+| --- | --- |
+| `PokePings-Launcher-Setup-<version>.exe` | Installer. Adds the app to the Start menu and desktop. Does not need an administrator. |
+| `PokePings-Launcher-Portable-<version>.exe` | Single file. Runs without installing. Starts a little slower. |
+
+Both keep your data in the same folder on your PC (see [Your data](#your-data)). The portable file does not keep it next to itself.
+
+Needs Windows 10 or 11, 64-bit.
+
+### Windows will show a warning
+
+The files are not code-signed. A signing certificate costs money and this project does not have one yet. Because of that, Windows SmartScreen shows "Windows protected your PC" the first time you run the file.
+
+If you downloaded it from the Releases page above, choose **More info**, then **Run anyway**.
+
+Only do this for a file from that page. If you got the file anywhere else, delete it.
+
+### Check your download
+
+Each release lists a SHA-256 checksum for both files, in `SHA256SUMS.txt`. A checksum is a fingerprint of a file. If yours matches, your download is the same file that was published.
+
+1. Open the folder with the download.
+2. Click the address bar of the folder, type `powershell` and press Enter.
+3. Run this, with the real file name:
+
+   ```powershell
+   Get-FileHash .\PokePings-Launcher-Setup-1.0.0.exe -Algorithm SHA256
+   ```
+
+4. Compare the result with the line for that file in `SHA256SUMS.txt`. Capital and small letters do not matter.
+
+If they differ, do not run the file. Download it again from the Releases page.
+
+## How to use it
+
+1. Open PokePings Launcher.
+2. Type or paste the link you want to open.
+3. Choose how many browsers you want, from 1 to 100.
+4. Choose how to place the windows: stacked on top of each other, in a grid, or in a cascade. If you have more than one monitor, choose which one.
+5. Launch.
+
+Each browser is its own separate browser. Sign in to a site in one and the others are not signed in. The app remembers each browser, so the next time you launch, each one is still signed in where you left it.
+
+Other things you can do:
+
+- Rename a browser and give it a colour, so you can tell them apart.
+- Give one browser its own link, different from the rest.
+- Pause a browser so it is skipped when you launch.
+- Reload, close, rearrange or send a new link to all open browsers at once.
+- Save links you use often.
+- Clear the saved data of a browser, or remove the browser.
+- Export your setup to a file and import it on another PC. The file has your settings, saved links and the names, colours and links of your browsers. It never has logins or cookies.
+
+If the app or your PC shuts down while browsers are open, the app offers to open them again the next time you start it. You can also set it to do this every time.
+
+Closing the launcher window does not close your browsers.
+
+## Your data
+
+Everything is stored on your PC, in one folder:
+
+```
+%APPDATA%\PokePings Launcher
+```
+
+To open it, press Windows+R, paste that line and press Enter. The app can also open the folder for you.
+
+To delete your data:
+
+- **One browser:** clear its data in the app. This signs it out everywhere.
+- **Everything:** close the app, then delete the folder above.
+- **When uninstalling:** the uninstaller asks if you also want to delete your browsers and settings. If you used the portable file, delete the folder above yourself.
+
+[PRIVACY.md](PRIVACY.md) lists exactly what is in the folder.
+
+## What "offline" means
+
+The app itself works without internet. It has no account, no telemetry, no update check and no online parts. It does not send anything about you or your PC to PokePings or to anyone else.
+
+The websites you open are a different matter. They still need an internet connection, and they see you the way they see any browser. That includes the default link, `https://poke-pings.com`, which you can change.
+
+## Limits
+
+- **Memory.** Every browser uses memory, roughly 220 MB each with one ordinary page open, and more on heavy pages. The app shows an estimate before you launch. Opening more browsers than your PC has memory for makes everything slow.
+- **Some sign-ins are refused.** Some sites, such as Google, may refuse to let you sign in from a browser built into another app. This app does not try to get around that.
+- **No protected video.** Video that uses DRM, as most paid streaming services do, does not play.
+- **Windows only.** Windows 10 and 11, 64-bit. No Mac or Linux version.
+- **No automatic updates.** The app never updates itself. The built-in browser is Chromium, and Chromium gets security fixes often. To get them, download the newest release from time to time and install it over the old one. Your data is kept.
+- **It is a plain browser.** All browsers use your normal internet connection and address. The app does not disguise them, does not use proxies, does not fill in forms or click for you, and does not get around queues or captchas.
+
+Follow the rules of the sites you use, such as limits on accounts or sessions per customer.
+
+## Build from source
+
+You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org/) 22 or newer and Git.
+
+```powershell
+git clone https://github.com/OWNER_PLACEHOLDER/pokepings-launcher.git
+cd pokepings-launcher
+npm ci
+npm start
+```
+
+To make the installer and the portable file, then their checksums:
+
+```powershell
+npx electron-builder --win
+node scripts/checksums.mjs
+```
+
+The results are in `dist`. To run the tests, see [CONTRIBUTING.md](CONTRIBUTING.md). The design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Help and reporting problems
+
+- A bug or an idea: [open an issue](https://github.com/OWNER_PLACEHOLDER/pokepings-launcher/issues).
+- A security problem: please report it privately. See [SECURITY.md](SECURITY.md).
+
+## Licence
+
+The code is under the [MIT License](LICENSE). Copyright 2026 PokePings.
+
+The PokePings name, logo and banner are not covered by that licence. All rights in them are reserved. If you publish your own version of the app, give it a different name, logo and artwork.
+
+The app includes Electron, Chromium and three fonts under their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Pokémon and other product, company and shop names belong to their owners.

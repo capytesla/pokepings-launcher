@@ -4,7 +4,7 @@ PokePings Launcher's own code is under the [MIT License](LICENSE). It includes w
 
 ## Not covered by the MIT License
 
-The PokePings name and logo, including the logo files in `build/` and `src/renderer/shared/img/`, are not covered by the MIT License. All rights in them are reserved. If you publish your own version of this app, use a different name and logo.
+The PokePings name, logo and banner are not covered by the MIT License. This includes the logo and artwork files in `build/` and `src/renderer/shared/img/`, and `docs/banner.jpg`. All rights in them are reserved. If you publish your own version of this app, use a different name, logo and artwork.
 
 Pokémon and other product, company and shop names belong to their owners. PokePings Launcher is unofficial. It is not affiliated with or endorsed by Nintendo, The Pokémon Company or any retailer.
 
@@ -12,12 +12,14 @@ Pokémon and other product, company and shop names belong to their owners. PokeP
 
 The app is built on [Electron](https://www.electronjs.org/), which includes [Chromium](https://www.chromium.org/Home/), [Node.js](https://nodejs.org/) and FFmpeg.
 
-The full licences are in two files next to `PokePings Launcher.exe` in every copy of the app:
+The full licences are in two files next to `PokePings Launcher.exe` in every copy of the app, beside a copy of this file (`THIRD_PARTY_NOTICES.txt`) and of the MIT License (`LICENSE.txt`):
 
 - `LICENSE.electron.txt`: Electron's licence, also copied below.
 - `LICENSES.chromium.html`: licences for Chromium and the projects it includes. FFmpeg (`ffmpeg.dll`) is listed there.
 
 If you build from source, the originals are `LICENSE` and `LICENSES.chromium.html` in `node_modules/electron/dist`.
+
+The installer and the portable file are made with [electron-builder](https://www.electron.build/) and [NSIS](https://nsis.sourceforge.io/), which is under the zlib/libpng licence.
 
 Source code: [Electron](https://github.com/electron/electron), [Chromium](https://source.chromium.org/chromium).
 

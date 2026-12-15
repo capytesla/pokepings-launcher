@@ -1,0 +1,271 @@
+'use strict';
+/* The board: one tile per profile, plus a ghost for every profile a launch would still have to create. */
+(() => {
+  const { $, el, text, attr, show } = PP;
+  const board = $('board');
+  const scroller = $('board-scroll');
+  const tiles = new Map(); // profile id or "ghost-0" -> tile
+  let current = null; // the tile that Tab reaches
+  let columns = 1;
+  let firstRender = true;
+
+  const GAP = 12;
+  const SHAPE = 0.68; // height / width, same as in launcher.css
+  const WIDEST = 232;
+  const NARROWEST = 102;
+
+  function makeTile() {
+    const name = el('span', { className: 'tile-name' });
+    const title = el('span', { className: 'tile-title' });
+    const meta = el('span', { className: 'tile-meta' });
+    const main = el('button', { type: 'button', className: 'tile-main', tabIndex: -1 },
+      el('span', { className: 'tile-strip' }, name, el('span', { className: 'orb' })),
+      el('span', { className: 'tile-page' }, title, meta));
+    const front = PP.iconButton('front', 'Bring to front', { tabIndex: -1 });
+    const reload = PP.iconButton('reload', 'Reload', { tabIndex: -1 });
+    const close = PP.iconButton('close', 'Close', { tabIndex: -1 });
+    const actions = el('span', { className: 'tile-actions' }, front, reload, close);
+    const node = el('li', { className: 'tile' }, main, el('span', { className: 'ping' }), actions);
+    const tile = { node, main, name, title, meta, actions, buttons: [front, reload, close], key: null, seen: '', status: 'idle', error: '' };
+
+    main.addEventListener('click', () => activate(tile));
+    main.addEventListener('focus', () => makeCurrent(tile));
+    front.addEventListener('click', () => run(tile, () => PP.api.focusBrowser(tile.key)));
+    reload.addEventListener('click', () => run(tile, () => PP.api.reloadBrowser(tile.key)));
+    close.addEventListener('click', () => { main.focus(); run(tile, () => PP.api.closeBrowser(tile.key)); });
+    node.addEventListener('animationend', (e) => { if (e.animationName === 'ping') node.classList.remove('pinging'); });
+    node.tile = tile;
+    return tile;
+  }
+
+  const isOpen = (tile) => tile.status === 'open' || tile.status === 'crashed';
+
+  async function activate(tile) {
+    if (tile.status === 'queued' || tile.status === 'opening') return;
+    if (tile.ghost === undefined) {
+      await run(tile, () => (isOpen(tile) ? PP.api.focusBrowser(tile.key) : PP.api.openBrowser(tile.key)));
+      return;
+    }
+    // A ghost has no profile yet: make every one up to it, then open the one that was clicked.
+    const known = new Set(PP.state.profiles.map((p) => p.id));
+    const wanted = tile.ghost;
+    await run(tile, async () => {
+      await PP.api.createProfiles(wanted + 1);
+      const made = (await PP.api.getState()).profiles.filter((p) => !known.has(p.id));
+      if (made.length) await PP.api.openBrowser(made.at(-1).id);
+    });
+  }
+
+  // A failure is shown inside the tile it belongs to until the next action or a change of status.
+  async function run(tile, action) {
+    tile.error = '';
+    try {
+      await action();
+    } catch (error) {
+      tile.error = PP.message(error);
+      tile.errorStatus = tile.status;
+      PP.say(`${tile.name.textContent}: ${tile.error}`);
+    }
+    PP.renderBoard();
+  }
+
+  function makeCurrent(tile) {
+    if (current === tile) return;
+    if (current) setReachable(current, false);
+    current = tile;
+    if (tile) setReachable(tile, true);
+  }
+  function setReachable(tile, yes) {
+    tile.main.tabIndex = yes ? 0 : -1;
+    for (const button of tile.buttons) button.tabIndex = yes && isOpen(tile) ? 0 : -1;
+  }
+
+  board.addEventListener('keydown', (e) => {
+    const node = e.target.closest('.tile');
+    if (!node || e.ctrlKey || e.altKey || e.metaKey) return;
+    const all = [...board.children];
+    const index = all.indexOf(node);
+    const to = {
+      ArrowLeft: index - 1, ArrowRight: index + 1, ArrowUp: index - columns, ArrowDown: index + columns,
+      Home: 0, End: all.length - 1,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    all[to]?.tile.main.focus();
+  });
+
+  /* The whole board stays in view for as long as the tiles remain readable; after that it scrolls. */
+  function fit() {
+    const count = board.children.length;
+    if (!count || !scroller.clientWidth) return;
+    const width = scroller.clientWidth - 48;
+    const height = scroller.clientHeight - 28;
+    const widthFor = (n) => Math.min(WIDEST, Math.floor((width - GAP * (n - 1)) / n));
+    let best = 1;
+    for (let n = 1; widthFor(n) >= NARROWEST; n++) {
+      best = n;
+      const w = widthFor(n);
+      const rows = Math.ceil(count / n);
+      // Widest size first fills the row, then more columns only when the rows no longer fit.
+      const roomForMore = w === WIDEST && n < count && widthFor(n + 1) === WIDEST;
+      if (!roomForMore && rows * w * SHAPE + (rows - 1) * GAP <= height) break;
+    }
+    columns = best;
+    const w = widthFor(best);
+    board.style.setProperty('--columns', best);
+    board.style.setProperty('--tile', `${w}px`);
+    attr(board, 'data-size', w >= 168 ? 'l' : w >= 128 ? 'm' : 's');
+  }
+  new ResizeObserver(fit).observe(scroller);
+
+  /* Names and colours the store will give to the profiles it creates. */
+  function ghostLook(state, count) {
+    if (!count) return [];
+    const names = new Set(state.profiles.map((p) => p.name.toLowerCase()));
+    const uses = new Map(PP.COLORS.map(([c]) => [c, 0]));
+    for (const p of state.profiles) uses.set(p.color, (uses.get(p.color) ?? 0) + 1);
+    const look = [];
+    for (let number = 1; look.length < count; number++) {
+      if (names.has(`browser ${number}`)) continue;
+      const color = PP.COLORS.reduce((best, [c]) => (uses.get(c) < uses.get(best) ? c : best), PP.COLORS[0][0]);
+      uses.set(color, uses.get(color) + 1);
+      look.push({ name: `Browser ${number}`, color });
+    }
+    return look;
+  }
+
+  function describe(status, next, profile, browser, link) {
+    switch (status) {
+      case 'queued': return ['Waiting', 'waiting to open'];
+      case 'opening': return ['Opening', 'opening'];
+      case 'crashed': return ['Stopped working, reload it', 'stopped working'];
+      case 'open': return [browser.title || 'Loading', `open, ${browser.title || 'loading'}`];
+    }
+    if (profile.paused) return ['Paused', 'paused'];
+    const host = PP.host(profile.link ?? (next ? link : ''));
+    return [host, next ? `opens next${host ? `, ${host}` : ''}` : 'closed'];
+  }
+
+  function paint(tile, { profile, browser, next, ghost, link }) {
+    const status = browser?.status ?? 'idle';
+    if (tile.error && tile.errorStatus !== status) tile.error = '';
+    let [shown, spoken] = describe(status, next, profile, browser, link);
+    if (tile.error) shown = spoken = tile.error;
+    const tabs = browser?.tabs > 1 ? `${browser.tabs} tabs` : '';
+    const loading = status === 'open' && browser.loading;
+    tile.ghost = ghost;
+
+    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error].join('\n');
+    if (seen === tile.seen) return;
+    tile.seen = seen;
+
+    if (status === 'open' && tile.status !== 'open' && !firstRender) tile.node.classList.add('pinging');
+    tile.status = status;
+    const { node } = tile;
+    attr(node, 'data-status', status);
+    attr(node, 'data-next', next && status === 'idle' ? '' : null);
+    attr(node, 'data-ghost', ghost !== undefined ? '' : null);
+    attr(node, 'data-loading', loading ? '' : null);
+    attr(node, 'data-error', tile.error ? '' : null);
+    attr(node, 'data-paused', profile.paused ? '' : null);
+    node.style.setProperty('--c', profile.color);
+    text(tile.name, profile.name);
+    text(tile.title, shown);
+    text(tile.meta, tabs);
+    attr(tile.main, 'aria-label', `${profile.name}, ${spoken}${tabs ? `, ${tabs}` : ''}`);
+    attr(tile.main, 'title', shown ? `${profile.name}\n${shown}` : profile.name);
+    show(tile.actions, isOpen(tile));
+    if (tile === current) setReachable(tile, true);
+  }
+
+  PP.renderBoard = () => {
+    const { state } = PP;
+    const launching = state.launch.active;
+    const plan = PP.plan(state, PP.draft.count);
+    const items = [
+      ...state.profiles.map((profile) => ({
+        key: profile.id, profile, browser: state.browsers[profile.id], next: !launching && plan.next.has(profile.id),
+      })),
+      ...ghostLook(state, launching ? 0 : plan.ghosts).map((profile, i) => ({ key: `ghost-${i}`, profile, next: true, ghost: i })),
+    ];
+
+    const wanted = new Set(items.map((i) => i.key));
+    const spare = [...tiles.keys()].filter((key) => key.startsWith('ghost-'));
+    let changed = false;
+    for (const item of items) {
+      if (tiles.has(item.key)) continue;
+      // A ghost turns into the profile that was made for it, so the tile does not blink.
+      const ghost = item.ghost === undefined ? spare.shift() : undefined;
+      const tile = ghost ? tiles.get(ghost) : makeTile();
+      if (ghost) tiles.delete(ghost);
+      tile.key = item.key;
+      tiles.set(item.key, tile);
+      changed = true;
+    }
+    for (const [key, tile] of tiles) {
+      if (wanted.has(key)) continue;
+      const neighbour = tile.node.contains(document.activeElement) ? tile.node.previousElementSibling : null;
+      if (tile === current) makeCurrent(null);
+      tile.node.remove();
+      tiles.delete(key);
+      neighbour?.tile.main.focus();
+      changed = true;
+    }
+    items.forEach((item, i) => {
+      const { node } = tiles.get(item.key);
+      paint(node.tile, { ...item, link: PP.draft.url });
+      const there = board.children[i] ?? null;
+      if (there === node) return;
+      if (node.isConnected) board.moveBefore(node, there);
+      else board.insertBefore(node, there);
+    });
+    if (!current && board.firstElementChild) makeCurrent(board.firstElementChild.tile);
+    if (changed) fit();
+    renderBar(state, plan, launching);
+    firstRender = false;
+  };
+
+  const legendItem = (kind, label) => el('span', { className: 'legend-item' }, el('span', { className: `orb ${kind}` }), label);
+  let legendSeen = '';
+  function renderBar(state, plan, launching) {
+    const all = Object.values(state.browsers);
+    const open = all.filter((b) => b.status === 'open').length;
+    const crashed = all.filter((b) => b.status === 'crashed').length;
+    const waiting = all.length - open - crashed;
+    const next = launching ? 0 : plan.opens;
+    const seen = [open, crashed, waiting, next].join();
+    if (seen !== legendSeen) {
+      legendSeen = seen;
+      $('legend').replaceChildren(...[
+        open && legendItem('on', `${open} open`),
+        crashed && legendItem('bad', `${crashed} stopped`),
+        waiting && legendItem('ring', `${waiting} to go`),
+        next && legendItem('ring', open + crashed ? `${next} next` : `${next} will open`),
+      ].filter(Boolean));
+    }
+    show($('group'), open + crashed > 0);
+  }
+
+  /* Follow the launch when the board is too long to fit, unless the user is looking around in it. */
+  let touchedAt = 0;
+  for (const type of ['wheel', 'pointerdown', 'keydown']) scroller.addEventListener(type, () => { touchedAt = Date.now(); }, { passive: true });
+  PP.followLaunch = () => {
+    if (Date.now() - touchedAt > 4000) board.querySelector('[data-status="opening"]')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const error = $('board-error');
+  const onAll = (id, action) => $(id).addEventListener('click', () => PP.attempt(action, error));
+  onAll('all-reload', () => PP.api.reloadAll());
+  onAll('all-front', () => PP.api.focusAll());
+  onAll('all-arrange', () => PP.api.arrange(PP.draft.layout, PP.draft.displayId));
+  $('all-send').addEventListener('click', async () => {
+    const link = await PP.checkLink();
+    if (link && await PP.attempt(() => PP.api.navigateAll(link), error)) PP.say('Link sent to every open browser');
+  });
+  $('all-close').addEventListener('click', async () => {
+    const count = PP.openCount(PP.state);
+    if (PP.state.settings.confirmCloseAll && !await PP.confirm(`Close ${PP.browsers(count)}?`,
+      'Logins stay saved. The pages that are open now are lost.', count === 1 ? 'Close it' : `Close all ${count}`)) return;
+    PP.attempt(() => PP.api.closeAll(), error);
+  });
+})();

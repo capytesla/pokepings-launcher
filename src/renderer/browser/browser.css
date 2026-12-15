@@ -1,0 +1,152 @@
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 84px; overflow: hidden; }
+body { background: var(--surface); color: var(--text); font: 500 13px/1 var(--font); user-select: none; cursor: default; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button { appearance: none; border: 0; padding: 0; background: none; color: inherit; font: inherit; }
+:focus-visible { outline: 2px solid var(--purple-hover); outline-offset: -2px; }
+svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+.icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+.icon:hover { background: var(--surface-3); color: var(--text); }
+.icon[aria-disabled='true'] { background: none; color: var(--muted); }
+.icon[aria-disabled='true'] svg { opacity: .38; }
+.icon, #launcher, #zoom, .sound, .shut { transition: background-color .12s var(--ease), color .12s var(--ease); }
+
+/* ---------- strip ---------- */
+#strip {
+  display: flex; align-items: flex-end; height: 40px; padding-right: 140px; /* native window buttons */
+  background: var(--bg); -webkit-app-region: drag;
+}
+.fullscreen #strip { padding-right: 8px; }
+#strip button, #tabs { -webkit-app-region: no-drag; }
+
+/* Which of the twenty windows this is: a flat label in the profile's colour, flush with the corner. */
+#profile {
+  flex: none; display: flex; align-items: center; height: 40px; min-width: 56px; max-width: 176px; padding: 0 14px; margin-right: 8px;
+  background: var(--profile, var(--surface-3)); font-size: 13.5px; font-weight: 700;
+}
+#profile[data-ink='dark'] { color: var(--bg); }
+#profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; }
+
+#tabs {
+  --fade: 24px;
+  position: relative; display: flex; flex: 0 1 var(--basis, 208px); min-width: 0; height: 34px; /* --basis: the tabs are size containers, so they cannot size this row themselves */
+  overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; scroll-padding-inline: var(--fade);
+  mask:
+    linear-gradient(#000, #000) no-clip subtract,
+    linear-gradient(to right, #000, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, #000) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation: fade-start linear both, fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%;
+}
+@keyframes fade-start { to { --fade-start: 24px; } }
+@keyframes fade-end { from { --fade-end: 24px; } }
+
+.tab {
+  container-type: inline-size; position: relative; display: flex; align-items: center;
+  flex: 0 1 208px; min-width: 32px; height: 34px; border-radius: 8px 8px 0 0; color: var(--muted);
+}
+.held .tab { flex: 0 0 var(--held); }
+.tab.active { min-width: 128px; background: var(--surface); color: var(--text); }
+.tab:not(.active):hover, .tab.dragged:not(.active) { background: var(--surface-2); color: var(--text); }
+/* A hairline between two resting tabs, never next to the active or hovered one. */
+.tab:not(.active, :hover) + .tab:not(.active, :hover)::before {
+  content: ''; position: absolute; left: 0; top: 9px; height: 16px; border-left: 1px solid var(--line-strong);
+}
+.sorting .tab::before { display: none; }
+.sorting .tab:not(.dragged) { transition: transform .15s var(--ease); }
+.tab.dragged { z-index: 1; }
+
+.pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 10px; border-radius: inherit; text-align: left; }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+.mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.mark > * { grid-area: 1 / 1; }
+.mark img { object-fit: contain; border-radius: 3px; }
+.letter { width: 16px; height: 16px; border-radius: 4px; background: var(--surface-3); color: var(--text); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.spin { display: none; width: 14px; height: 14px; border: 2px solid var(--line-strong); border-top-color: var(--lavender); border-radius: 50%; animation: spin .9s linear infinite; }
+.loading .spin { display: block; }
+.loading :is(.mark img, .letter) { visibility: hidden; }
+@keyframes spin { to { rotate: 1turn; } }
+
+.sound, .shut { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+.shut { margin-right: 5px; }
+.sound svg, .shut svg { width: 14px; height: 14px; }
+.sound:hover, .shut:hover { background: var(--surface-3); color: var(--text); }
+.tab:not(.active, :hover) .shut { visibility: hidden; }
+
+@container (max-width: 95px) {
+  .shut { display: none; }
+  .pick { padding-right: 8px; }
+}
+@container (max-width: 59px) {
+  .name { display: none; }
+  .pick { justify-content: center; padding: 0; }
+  /* No room for both: sound matters more than the site's picture. At this size muting is in the tab menu. */
+  .sound { position: absolute; top: 5px; left: calc(50% - 12px); color: var(--text); pointer-events: none; }
+  .pick:has(+ .sound:not([hidden])) .mark { visibility: hidden; }
+}
+
+#new-tab { width: 28px; height: 28px; margin: 0 24px 3px 4px; } /* the margin leaves something to drag the window by */
+
+/* ---------- toolbar ---------- */
+#toolbar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+
+#address {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: 32px; margin: 0 8px; padding: 0 12px; overflow: hidden;
+  border-radius: var(--r-m); background: var(--surface-3); cursor: text; font-size: 14px;
+}
+#address:focus-within, #find:has(#find-text:focus) { background: var(--bg); outline: 2px solid var(--purple-hover); outline-offset: -2px; }
+#field { position: relative; flex: 1; min-width: 0; height: 100%; }
+#url, #find-text { width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; user-select: text; }
+#url::placeholder, #find-text::placeholder { color: var(--muted); opacity: 1; }
+#url::selection, #find-text::selection { background: var(--purple); color: #fff; }
+#url.covered { color: transparent; }
+#tidy { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; pointer-events: none; white-space: pre; line-height: 20px; color: var(--muted); }
+#tidy span { overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; direction: ltr; }
+/* When space runs out the path goes first, then the subdomain. The part that says whose site it is stays. */
+#tidy-rest { flex: 0 1000 auto; min-width: 0; }
+#tidy-sub { flex: 0 1 auto; min-width: 0; }
+#tidy-domain { flex: none; max-width: 100%; color: var(--text); }
+#insecure { flex: none; display: flex; align-items: center; gap: 6px; height: 16px; margin-right: 10px; padding-right: 10px; border-right: 1px solid var(--line-strong); color: var(--danger); font-size: 13px; cursor: default; }
+#insecure svg { width: 15px; height: 15px; }
+
+#find { flex: 0 0 316px; display: flex; align-items: center; height: 32px; margin-right: 8px; padding-left: 12px; border-radius: var(--r-m); background: var(--surface-3); }
+#find-text { flex: 1; min-width: 0; }
+#find-count { flex: none; padding: 0 6px 0 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#find.none #find-count { color: var(--danger); }
+#find .icon { width: 28px; height: 28px; }
+#find .icon:last-child { margin-right: 2px; }
+#find .icon:hover:not([aria-disabled='true']) { background: var(--surface-2); }
+
+#zoom { flex: none; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#launcher { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 8px; border-radius: 8px; color: var(--muted); }
+#launcher:hover, #zoom:hover { background: var(--surface-3); color: var(--text); }
+#launcher img { display: block; }
+
+@media (max-width: 860px) {
+  #launcher { padding: 0 5px; }
+  #launcher span { display: none; }
+  #address { margin: 0 4px; }
+}
+@media (max-width: 760px) {
+  .finding #address { display: none; }
+  #find { flex: 1 1 0; min-width: 0; margin: 0 4px; }
+  #profile { max-width: 104px; padding: 0 10px; margin-right: 4px; }
+  .tab.active { min-width: 96px; }
+  #new-tab { margin-right: 16px; }
+}
+@media (max-width: 420px) { #home { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .spin { animation-duration: 6s; }
+}
+@media (forced-colors: active) {
+  .tab.active { border: 1px solid CanvasText; border-bottom: 0; }
+  #profile, #url.covered { forced-color-adjust: none; }
+}

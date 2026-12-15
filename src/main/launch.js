@@ -201,7 +201,9 @@ class LaunchController extends EventEmitter {
 
   async _process(run, item) {
     try {
-      await this._opening.get(item.profileId)?.promise.catch(() => {});
+      // No await unless needed: until _open has run, a second request for this profile would not see the first.
+      const busy = this._opening.get(item.profileId);
+      if (busy) await busy.promise.catch(() => {});
       if (this.manager.isOpen(item.profileId)) await this._reuse(item);
       else await this._open(item);
       if (this._profile(item.profileId)) {

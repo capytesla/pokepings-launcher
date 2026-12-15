@@ -8,8 +8,14 @@ directories:
 # Allow list: anything not named here stays out of the package.
 files:
   - src/**/*
-  - LICENSE
   - "!**/*.{md,map,test.js}"
+
+# Next to the EXE, with Electron's and Chromium's licence files.
+extraFiles:
+  - { from: LICENSE, to: LICENSE.txt }
+  - { from: THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.txt }
+
+afterPack: scripts/after-pack.cjs
 
 asar: true
 npmRebuild: false
@@ -22,6 +28,8 @@ electronFuses:
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
+  # Cookies and saved logins are encrypted with the user's Windows account (DPAPI).
+  enableCookieEncryption: true
 
 # The kept languages also decide what websites see as the browser language, so the common ones stay.
 electronLanguages: [en-US, en-GB, da, de, es, es-419, fi, fr, it, ja, ko, nb, nl, pl, pt-BR, pt-PT, sv, zh-CN, zh-TW]
@@ -57,3 +65,4 @@ portable:
   # true = a new temp folder for every start. With the default (one fixed folder per build), starting
   # the EXE a second time deletes the files of the copy that is already running.
   unpackDirName: true
+  splashImage: build/portableSplash.bmp

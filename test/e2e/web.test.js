@@ -112,7 +112,7 @@ scenario('a web page cannot close over the launcher or our toolbar', async ({ st
   assert.deepEqual(await page.evaluate(() => [typeof window.require, typeof window.process]), ['undefined', 'undefined']);
 });
 
-scenario('downloads land in the Downloads folder and leave the page alone', async ({ start, site, temp }) => {
+scenario('a download finishes and leaves the page alone', async ({ start, site, temp }) => {
   const app = await start();
   const browser = await openOne(app, site.url('/page/files'));
   await app.js(browser.tabs[0].wc, `location.href = ${JSON.stringify(site.url('/download'))}`);
