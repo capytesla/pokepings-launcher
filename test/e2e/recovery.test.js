@@ -152,3 +152,19 @@ scenario('starting it twice shows the running launcher instead of a second app',
   const windows = await app.main(({ BaseWindow }) => BaseWindow.getAllWindows().length);
   assert.equal(windows, 1);
 });
+
+scenario('a hard kill does not log the browsers out', async ({ start, site }) => {
+  const url = site.url('/visit/login');
+  const visitor = async (app) => {
+    await app.call('saveSettings', { delayMs: 0 });
+    await app.call('launch', { url, count: 1, layout: 'grid', displayId: null });
+    const [browser] = await app.untilBrowsers(1);
+    return app.js(browser.tabs[0].wc, 'document.querySelector("#visitor").textContent');
+  };
+  let app = await start();
+  const before = await visitor(app);
+  await sleep(5000); // long enough to have typed a password and looked at the page
+  await app.hardKill();
+  app = await start();
+  assert.equal(await visitor(app), before, 'the cookie set before the crash is gone');
+});

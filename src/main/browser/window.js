@@ -191,6 +191,7 @@ class BrowserWindowView extends EventEmitter {
     this.fullscreenTab = null;         // tab whose page is in HTML fullscreen
     this.htmlMadeFullscreen = false;   // the window went fullscreen because of it, so it goes back with it
     this.showUiInFullscreen = false;
+    this.handBack = null;              // see quietly
     this.find = { open: false, text: '', matches: 0, active: 0 };
     this.stateTimer = null;
     this.uiCrashes = 0;
@@ -231,10 +232,12 @@ class BrowserWindowView extends EventEmitter {
       relayout();
     });
     win.on('focus', () => {
-      if (this.closed) return;
+      if (this.closed || this.returnFocus()) return;
       this.emit('focused');
-      if (this.active && alive(this.active.wc) && !this.ui.isFocused() && !this.active.wc.isFocused()) this.active.wc.focus();
+      // Later, because focus that is handed straight back (see quietly) must not be pulled here again by the page.
+      setImmediate(() => { if (!this.closed && alive(this.ui) && !this.ui.isFocused()) this.focusPage(); });
     });
+    win.on('blur', () => { this.handBack = null; });
     // Back and forward buttons on a mouse.
     win.on('app-command', (_e, command) => {
       if (command === 'browser-backward') this.run('back');
@@ -276,19 +279,32 @@ class BrowserWindowView extends EventEmitter {
   }
 
   /**
-   * Windows activates a window whenever it is maximized or restored, and offers no way around it,
-   * so the focus goes straight back to the window of ours that had it.
+   * Runs something that makes Windows or Chromium activate this window although nobody asked for it: maximizing,
+   * restoring, taking the focused view away, reviving a crashed page. There is no way to stop that, so the
+   * focus goes straight back to the window of ours that had it. `graceMs` covers activation that comes later.
    */
-  quietly(fn) {
+  quietly(fn, graceMs = 0) {
     const before = BaseWindow.getFocusedWindow();
-    fn();
-    if (before && before !== this.win && !before.isDestroyed() && !this.win.isDestroyed() && this.win.isFocused()) before.focus();
+    if (!before || before === this.win) { fn(); return; }
+    this.handBack = { to: before, until: Date.now() + graceMs };
+    try { fn(); } finally { this.returnFocus(); }
+  }
+
+  /** True when the focus this window just got was not meant for it and has been given back. */
+  returnFocus() {
+    const { to, until } = this.handBack ?? {};
+    if (!to) return false;
+    if (Date.now() > until) this.handBack = null;
+    if (this.closed || to.isDestroyed() || !this.win.isFocused()) return false;
+    to.focus();
+    return true;
   }
 
   close() { if (!this.closed && !this.win.isDestroyed()) this.win.close(); }
 
   focus() {
     if (this.closed) return;
+    this.handBack = null;
     if (this.win.isMinimized()) this.win.restore();
     this.win.show();
     this.win.focus();
@@ -296,8 +312,10 @@ class BrowserWindowView extends EventEmitter {
 
   raise() {
     if (this.closed) return;
-    if (this.win.isMinimized()) this.win.showInactive();
-    this.win.moveTop();
+    this.quietly(() => {
+      if (this.win.isMinimized()) this.win.restore();
+      this.win.moveTop();
+    });
   }
 
   fit(bounds, maximized) {
@@ -312,7 +330,7 @@ class BrowserWindowView extends EventEmitter {
     const display = (rect) => screen.getDisplayMatching(rect).id;
     this.quietly(() => {
       if (win.isFullScreen()) win.setFullScreen(false);
-      if (win.isMinimized()) win.showInactive();
+      if (win.isMinimized()) win.restore();
       if (maximized && win.isMaximized() && display(win.getBounds()) === display(bounds)) return;
       if (win.isMaximized()) win.unmaximize();
       win.setBounds(bounds);
@@ -456,7 +474,8 @@ class BrowserWindowView extends EventEmitter {
       this.active = tab;
       this.layout();
       tab.view.setVisible(true);
-      previous?.view.setVisible(false);
+      // Hiding or removing the view that last had the focus makes Chromium focus another one, window included.
+      this.quietly(() => previous?.view.setVisible(false));
     }
     this.focusPage();
     this.changed();
@@ -503,8 +522,10 @@ class BrowserWindowView extends EventEmitter {
     if (this.tabs.length === 1) { this.close(); return; }
     if (this.active === tab) this.selectTab(this.tabs[index + 1] ?? this.tabs[index - 1]);
     this.tabs.splice(index, 1);
-    this.win.contentView.removeChildView(tab.view);
-    if (alive(tab.wc)) tab.wc.close();
+    this.quietly(() => {
+      this.win.contentView.removeChildView(tab.view);
+      if (alive(tab.wc)) tab.wc.close();
+    });
     this.changed();
   }
 
@@ -632,6 +653,7 @@ class BrowserWindowView extends EventEmitter {
   reload(page, { hard = false, quiet = false } = {}) {
     if (!page || !alive(page.wc)) return;
     if (quiet) page.leaveQuietly = true;
+    if (page.wc.isCrashed() && !page.win) this.quietly(() => {}, 3000);
     const url = page.wc.getURL();
     if (isErrorPage(url) || !url) this.load(page, realUrl(url) || page.target || NEW_TAB);
     else if (hard) page.wc.reloadIgnoringCache();
@@ -688,6 +710,8 @@ class BrowserWindowView extends EventEmitter {
     on('render-process-gone', (_e, { reason }) => {
       if (reason === 'clean-exit') return;
       if (this.fullscreenTab === page) this.endHtmlFullscreen();
+      // Chromium focuses a page when it comes back from a crash, which would pull a background window to the front.
+      if (!page.win) this.quietly(() => {}, 3000);
       // If the explanation page dies as well, stop there instead of looping.
       if (!page.crashed) this.showError(page, 'crashed', this.urlOf(page));
       page.crashed = true;

@@ -224,18 +224,16 @@
       return { x, y, width, height };
     });
   }
+  // Real steps are a tab strip high, far too small to see at this size, so the picture steps wider
+  // and shows as many windows as then fit: enough to read "stepped", and one or two runs like the real thing.
   function cascadePlan(n, area) {
-    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-    let width = area.width * 0.65;
-    let height = area.height * 0.65;
-    width = Math.min(width, height * 1.6);
-    height = Math.min(height, width * 1.2);
-    width = clamp(width, Math.min(MIN_W, area.width), area.width);
-    height = clamp(height, Math.min(MIN_H, area.height), area.height);
-    const perRun = Math.min(n, Math.floor((area.height - height) / 40) + 1);
-    const runs = Math.ceil(n / perRun);
-    const stepX = Math.min(40, (area.width - width) / Math.max(1, perRun - 1 + runs - 1));
-    return Array.from({ length: n }, (_, i) => ({ x: ((i % perRun) + Math.floor(i / perRun)) * stepX, y: (i % perRun) * 40, width, height }));
+    const width = Math.min(area.width * 0.65, area.height * 0.65 * 1.6);
+    const height = Math.min(area.height * 0.65, width * 1.2);
+    const step = area.width * 0.055;
+    const perRun = Math.min(n, Math.floor((area.height - height) / step) + 1);
+    const runs = Math.min(Math.ceil(n / perRun), 2);
+    const shown = Math.min(n, perRun * runs);
+    return Array.from({ length: shown }, (_, i) => ({ x: ((i % perRun) + Math.floor(i / perRun) * 1.6) * step, y: (i % perRun) * step, width, height }));
   }
   const PLANS = {
     stack: (n, area) => [{ x: 0, y: 0, ...area }],
@@ -314,6 +312,7 @@
     const active = running();
     let label;
     let note = '';
+    let also = '';
     let warn = false;
     let blocked = false;
 
@@ -330,13 +329,14 @@
       const need = plan.opens * memory.perBrowserMB;
       warn = need > memory.freeMB;
       note = warn
-        ? `Needs about ${gb(need)} of memory and only ${gb(memory.freeMB)} is free. The PC may slow down.`
+        ? `Needs about ${gb(need)} of memory, only ${gb(memory.freeMB)} is free`
         : `About ${gb(need)} of memory, ${gb(memory.freeMB)} is free`;
-      if (plan.already) note += `${warn ? ' ' : '. '}The ${plan.already} already open ${plan.already === 1 ? 'loads' : 'load'} the link again${warn ? '.' : ''}`;
+      if (plan.already) also = `The ${plan.already} already open ${plan.already === 1 ? 'loads' : 'load'} the link again`;
     }
     text($('launch-label'), label);
     text($('launch-progress'), active && launch.total ? `${launch.done} of ${launch.total}` : '');
     text($('note'), note);
+    text($('note-also'), also);
     attr($('note'), 'data-warn', warn ? '' : null);
     attr(button, 'data-state', active ? 'running' : 'ready');
     attr(button, 'aria-disabled', blocked ? 'true' : null);

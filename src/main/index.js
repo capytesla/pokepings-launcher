@@ -96,6 +96,7 @@ async function clearProfileData(ids) {
     const ses = session.fromPartition(`persist:pp-${id}`);
     await ses.clearStorageData();
     await ses.clearCache();
+    security.forgetPermissions?.(ses);
   }
 }
 

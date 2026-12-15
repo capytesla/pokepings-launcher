@@ -74,8 +74,9 @@ scenario('grid, stack and cascade on the real work area', async ({ start, site }
     assert.ok(b.bounds.width >= area.width - 2 && b.bounds.height >= area.height - 2, 'fills the work area');
   }
 
+  await sleep(500);
   await app.call('arrange', 'cascade', null);
-  await until('none maximized', () => app.browsers(), (l) => l.every((b) => !b.maximized));
+  await until('none maximized', async () => (await app.browsers()).map((b) => ({ maximized: b.maximized, ...b.bounds })), (l) => l.every((b) => !b.maximized));
   await sleep(300);
   const byProfile = new Map((await app.browsers()).map((b) => [b.profileId, b.bounds]));
   const order = (await app.state()).profiles.map((p) => byProfile.get(p.id));
@@ -93,6 +94,17 @@ scenario('grid, stack and cascade on the real work area', async ({ start, site }
     assert.equal(tab.bounds.y, 84);
     assert.ok(Math.abs(tab.bounds.width - b.bounds.width) <= 16 && Math.abs(tab.bounds.height + 84 - b.bounds.height) <= 16, JSON.stringify([tab.bounds, b.bounds]));
   }
+});
+
+scenario('changing the layout twice in a row ends in the second layout', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('launch', { url: site.url('/page/twice'), count: 4, layout: 'grid', displayId: null });
+  await app.untilBrowsers(4);
+  await app.call('arrange', 'stack', null);
+  await app.call('arrange', 'cascade', null);
+  await sleep(1500);
+  assert.deepEqual((await app.browsers()).map((b) => b.maximized), Array(4).fill(false));
 });
 
 scenario('cancel midway, then launch again without duplicates', async ({ start, site }) => {

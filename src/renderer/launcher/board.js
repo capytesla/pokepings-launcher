@@ -11,11 +11,14 @@
 
   const GAP = 12;
   const SHAPE = 0.68; // height / width, same as in launcher.css
-  const WIDEST = 232;
-  const NARROWEST = 102;
+  const WIDEST = 216;
+  const NARROWEST = 108; // "Browser 100" still fits in the strip
 
   function makeTile() {
-    const name = el('span', { className: 'tile-name' });
+    // The number at the end of a name is what tells tiles apart, so it is never the part that gets cut off.
+    const stem = el('span', { className: 'tile-stem' });
+    const tail = el('span', { className: 'tile-tail' });
+    const name = el('span', { className: 'tile-name' }, stem, tail);
     const title = el('span', { className: 'tile-title' });
     const meta = el('span', { className: 'tile-meta' });
     const main = el('button', { type: 'button', className: 'tile-main', tabIndex: -1 },
@@ -26,7 +29,7 @@
     const close = PP.iconButton('close', 'Close', { tabIndex: -1 });
     const actions = el('span', { className: 'tile-actions' }, front, reload, close);
     const node = el('li', { className: 'tile' }, main, el('span', { className: 'ping' }), actions);
-    const tile = { node, main, name, title, meta, actions, buttons: [front, reload, close], key: null, seen: '', status: 'idle', error: '' };
+    const tile = { node, main, name, stem, tail, title, meta, actions, buttons: [front, reload, close], key: null, seen: '', status: 'idle', error: '' };
 
     main.addEventListener('click', () => activate(tile));
     main.addEventListener('focus', () => makeCurrent(tile));
@@ -41,7 +44,7 @@
   const isOpen = (tile) => tile.status === 'open' || tile.status === 'crashed';
 
   async function activate(tile) {
-    if (tile.status === 'queued' || tile.status === 'opening') return;
+    if (tile.status === 'opening') return;
     if (tile.ghost === undefined) {
       await run(tile, () => (isOpen(tile) ? PP.api.focusBrowser(tile.key) : PP.api.openBrowser(tile.key)));
       return;
@@ -91,7 +94,10 @@
     }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    all[to]?.tile.main.focus();
+    const target = all[to]?.tile;
+    if (!target) return;
+    makeCurrent(target);
+    target.main.focus();
   });
 
   /* The whole board stays in view for as long as the tiles remain readable; after that it scrolls. */
@@ -113,8 +119,7 @@
     columns = best;
     const w = widthFor(best);
     board.style.setProperty('--columns', best);
-    board.style.setProperty('--tile', `${w}px`);
-    attr(board, 'data-size', w >= 168 ? 'l' : w >= 128 ? 'm' : 's');
+    attr(board, 'data-size', w >= 168 ? 'l' : w >= 124 ? 'm' : 's');
   }
   new ResizeObserver(fit).observe(scroller);
 
@@ -169,7 +174,9 @@
     attr(node, 'data-error', tile.error ? '' : null);
     attr(node, 'data-paused', profile.paused ? '' : null);
     node.style.setProperty('--c', profile.color);
-    text(tile.name, profile.name);
+    const [, start, number] = /^(.*?)(\s*\d+)?$/s.exec(profile.name);
+    text(tile.stem, start);
+    text(tile.tail, number ?? '');
     text(tile.title, shown);
     text(tile.meta, tabs);
     attr(tile.main, 'aria-label', `${profile.name}, ${spoken}${tabs ? `, ${tabs}` : ''}`);
