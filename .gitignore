@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.e2e-data/
+test-results/
+.DS_Store
+.claude/

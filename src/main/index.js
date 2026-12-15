@@ -1,0 +1,139 @@
+'use strict';
+const path = require('node:path');
+const os = require('node:os');
+const { app, BrowserWindow, screen, session, shell, dialog } = require('electron');
+
+if (process.env.POKEPINGS_DATA_DIR) app.setPath('userData', path.resolve(process.env.POKEPINGS_DATA_DIR));
+
+const { Store } = require('./store');
+const { BrowserManager } = require('./browser/manager');
+const { LaunchController } = require('./launch');
+const { SessionKeeper } = require('./session-keeper');
+const { registerIpc } = require('./ipc');
+const security = require('./security');
+const internalPages = require('./internal-pages');
+
+// Measured with one ordinary page open; only used for the estimate in the launcher.
+const MB_PER_BROWSER = 220;
+
+let launcherWindow = null;
+let store, manager, launcher, keeper;
+let pushTimer = null;
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  internalPages.registerScheme();
+  security.configureApp(app);
+  app.on('second-instance', showLauncher);
+  app.whenReady().then(start);
+}
+
+function getState() {
+  const browsers = {};
+  for (const id of manager.openIds()) browsers[id] = manager.status(id);
+  const { queued, opening, ...launch } = launcher.state;
+  for (const id of queued) browsers[id] ??= { status: 'queued', title: '', tabs: 0, loading: false };
+  for (const id of opening) browsers[id] ??= { status: 'opening', title: '', tabs: 0, loading: true };
+  const primary = screen.getPrimaryDisplay().id;
+  return {
+    version: app.getVersion(),
+    settings: store.settings,
+    links: store.links,
+    profiles: store.profiles,
+    browsers,
+    launch,
+    recoverable: keeper.previous ? { count: keeper.previous.count, at: keeper.previous.at } : null,
+    displays: screen.getAllDisplays().map((d, i) => ({
+      id: d.id, label: d.label || `Monitor ${i + 1}`, primary: d.id === primary,
+      width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor),
+    })),
+    memory: {
+      totalMB: Math.round(os.totalmem() / 1048576),
+      freeMB: Math.round(os.freemem() / 1048576),
+      perBrowserMB: MB_PER_BROWSER,
+    },
+  };
+}
+
+function pushState() {
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.webContents.send('launcher:state', getState());
+  }, 50);
+}
+
+function showLauncher() {
+  if (launcherWindow && !launcherWindow.isDestroyed()) {
+    if (launcherWindow.isMinimized()) launcherWindow.restore();
+    launcherWindow.show();
+    launcherWindow.focus();
+    return;
+  }
+  launcherWindow = new BrowserWindow({
+    width: 1120, height: 740, minWidth: 880, minHeight: 600,
+    show: false, backgroundColor: '#0b0915', title: 'PokePings Launcher',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#0b0915', symbolColor: '#a8a3bd', height: 43 },
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/launcher.js'),
+      sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
+    },
+  });
+  launcherWindow.removeMenu();
+  launcherWindow.once('ready-to-show', () => launcherWindow.show());
+  launcherWindow.loadFile(path.join(__dirname, '../renderer/launcher/index.html'));
+}
+
+async function clearProfileData(ids) {
+  for (const id of ids) {
+    if (manager.isOpen(id)) manager.close(id);
+    const ses = session.fromPartition(`persist:pp-${id}`);
+    await ses.clearStorageData();
+    await ses.clearCache();
+  }
+}
+
+function start() {
+  app.setAppUserModelId('com.pokepings.launcher');
+  store = new Store(app.getPath('userData'));
+  store.load();
+  manager = new BrowserManager({
+    store,
+    prepareSession(ses) {
+      security.prepareSession(ses, { getWindow: () => BrowserWindow.getFocusedWindow() ?? undefined });
+      internalPages.handle(ses, { getLinks: () => store.links });
+    },
+    onOpenLauncher: showLauncher,
+  });
+  launcher = new LaunchController({ store, manager, screen });
+  keeper = new SessionKeeper({ file: path.join(app.getPath('userData'), 'session.json'), manager, store });
+
+  registerIpc({
+    store, manager, launcher, keeper, getState, pushState, clearProfileData, shell, dialog,
+    getLauncherWindow: () => launcherWindow,
+  });
+  for (const source of [store, manager, launcher]) source.on(source === manager ? 'changed' : 'change', pushState);
+  manager.on('closed', pushState);
+  for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, pushState);
+  setInterval(pushState, 10_000).unref();
+
+  keeper.start();
+  showLauncher();
+  if (keeper.previous && store.settings.restoreOnStart) {
+    const previous = keeper.previous;
+    keeper.discardPrevious();
+    launcher.restore(previous.windows).catch((e) => console.error('Restore failed:', e));
+  }
+}
+
+// Closing the launcher leaves the browsers alone; the app ends when the last window is gone.
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  if (quitting || !keeper) return;
+  quitting = true;
+  store.flush();
+  keeper.markClean();
+});

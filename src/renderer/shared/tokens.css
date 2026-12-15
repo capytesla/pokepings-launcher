@@ -1,0 +1,31 @@
+/* PokePings design tokens. Every screen uses these; do not hard-code colours elsewhere. */
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400 800; src: url('fonts/plus-jakarta-sans.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; src: url('fonts/jetbrains-mono.woff2') format('woff2'); }
+/* This file only contains the letters of the wordmark "PokePings". */
+@font-face { font-family: 'Outfit'; font-weight: 500; src: url('fonts/outfit-wordmark.woff2') format('woff2'); }
+:root {
+  color-scheme: dark;
+  --bg: #0b0915;
+  --surface: #13101f;
+  --surface-2: #1a1629;
+  --surface-3: #241f37;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .16);
+  --text: #f3f1fa;
+  --muted: #a8a3bd;      /* secondary text, passes AA on --surface */
+  --dim: #8681a0;        /* hints only */
+  --purple: #6b45f5;     /* selection, focus, secondary actions */
+  --purple-hover: #7b59ff;
+  --lavender: #a9a5f6;   /* links, wordmark second half */
+  --ping: #ffc629;       /* the logo's yellow orb. ONLY the main launch action and live "open" state */
+  --ping-hover: #ffd454;
+  --on-ping: #1b1300;
+  --danger: #ff6b6b;
+  --ok: #4ade80;
+  --font: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, monospace;
+  --r-s: 6px; --r-m: 10px; --r-l: 14px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --titlebar: 44px;
+}
