@@ -84,6 +84,8 @@ function showLauncher() {
   });
   launcherWindow.removeMenu();
   launcherWindow.once('ready-to-show', () => launcherWindow.show());
+  // Windows shutdown can skip before-quit. The session is left unmarked so the browsers are offered again.
+  launcherWindow.on('session-end', () => store.flush());
   launcherWindow.loadFile(path.join(__dirname, '../renderer/launcher/index.html'));
 }
 

@@ -1,0 +1,59 @@
+appId: com.pokepings.launcher   # must match setAppUserModelId in src/main/index.js
+productName: PokePings Launcher
+copyright: Copyright (c) PokePings
+directories:
+  output: dist
+  buildResources: build
+
+# Allow list: anything not named here stays out of the package.
+files:
+  - src/**/*
+  - LICENSE
+  - "!**/*.{md,map,test.js}"
+
+asar: true
+npmRebuild: false
+compression: maximum
+publish: null   # no update metadata: the app never goes online by itself
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+
+# The kept languages also decide what websites see as the browser language, so the common ones stay.
+electronLanguages: [en-US, en-GB, da, de, es, es-419, fi, fr, it, ja, ko, nb, nl, pl, pt-BR, pt-PT, sv, zh-CN, zh-TW]
+
+win:
+  icon: build/icon.ico
+  target:
+    - { target: nsis, arch: x64 }
+    - { target: portable, arch: x64 }
+  # Code signing: there is no certificate yet, so the files are unsigned and SmartScreen warns on first run.
+  # When there is one, set the environment variables WIN_CSC_LINK (path or base64 of the .pfx) and
+  # WIN_CSC_KEY_PASSWORD (see .github/workflows/release.yml), then add "forceCodeSigning: true" here.
+
+nsis:
+  artifactName: PokePings-Launcher-Setup-${version}.${ext}
+  # The assisted installer is the one that shows our artwork. build/installer.nsh skips its
+  # "who is this for" page, so it is: run, progress bar, Finish (with "Run" ticked).
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  packElevateHelper: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: PokePings Launcher
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false   # build/installer.nsh asks instead
+  differentialPackage: false
+
+portable:
+  artifactName: PokePings-Launcher-Portable-${version}.${ext}
+  requestExecutionLevel: user
+  # true = a new temp folder for every start. With the default (one fixed folder per build), starting
+  # the EXE a second time deletes the files of the copy that is already running.
+  unpackDirName: true

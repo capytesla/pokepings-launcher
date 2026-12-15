@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Page not opened</title>
+<link rel="icon" href="shared/img/logo-96.png">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="page.css">
+<script src="error.js" defer></script>
+</head>
+<body class="error">
+<main>
+  <h1 id="title">This page could not be opened</h1>
+  <p id="what"></p>
+  <p id="todo"></p>
+  <div class="actions">
+    <button id="retry" type="button">Try again</button>
+    <p id="waiting" role="status"></p>
+  </div>
+  <dl>
+    <div id="address-row" hidden><dt>Address</dt><dd id="address"></dd></div>
+    <div id="code-row" hidden><dt>Reason</dt><dd id="code"></dd></div>
+  </dl>
+</main>
+</body>
+</html>

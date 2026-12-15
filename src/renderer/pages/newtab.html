@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>New tab</title>
+<link rel="icon" href="shared/img/logo-96.png">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="page.css">
+<script src="newtab.js" defer></script>
+</head>
+<body class="newtab">
+<main>
+  <h1 class="brand"><img src="shared/img/logo-256.png" alt="" width="76" height="64"><span>Poke<b>Pings</b></span></h1>
+  <form id="go" novalidate>
+    <label class="sr" for="q">Search or type an address</label>
+    <input id="q" type="text" placeholder="Search or type an address" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="note">
+    <button type="submit">Open</button>
+  </form>
+  <p id="note" role="status"></p>
+  <section id="saved" hidden aria-labelledby="saved-title">
+    <h2 id="saved-title">Saved links</h2>
+    <ul id="links"></ul>
+  </section>
+  <p id="empty" hidden>Links you save in the launcher show up here.</p>
+</main>
+</body>
+</html>
