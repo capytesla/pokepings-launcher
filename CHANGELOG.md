@@ -4,6 +4,11 @@ Changes that matter to people using the app, newest first. Versions follow [Sema
 
 Every release notes the Electron version it was built with, because that decides which Chromium security fixes it has.
 
+## 1.3.0 - 2026-12-16
+
+- **Queue times on the tiles.** When a browser is in a Costco waiting room (costco.com, costco.ca or costco.co.uk), its tile shows the estimated time to enter, such as "20 minutes" or "more than an hour", or counts down to when the queue opens. The app only reads what the page shows. It never clicks, refreshes or changes your place in the queue.
+- **Jump to a browser by number** in the Tabs layout. The window's top-left corner is now a box: type a number and press Enter. The arrows either side step one browser at a time and speed up the longer you hold them.
+
 ## 1.2.0 - 2026-12-16
 
 - **Automatic updates.** The installed app checks GitHub for a new version when it starts and every 4 hours, downloads it in the background, and installs it when you restart. A bar in the launcher says when one is ready, and your open browsers come back after the restart. The portable file tells you a new version is out and links to it. Turn it off in Settings; see [PRIVACY.md](PRIVACY.md#update-check) for what the check sends.
