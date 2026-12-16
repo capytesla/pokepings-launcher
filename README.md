@@ -19,17 +19,35 @@ Get the latest version from the [Releases page](https://github.com/capytesla/pok
 | `PokePings-Launcher-Setup-<version>.exe` | Installer. Adds the app to the Start menu and desktop. Does not need an administrator. |
 | `PokePings-Launcher-Portable-<version>.exe` | Single file. Runs without installing. Starts a little slower. |
 
-Both keep your data in the same folder on your PC (see [Your data](#your-data)). The portable file does not keep it next to itself.
+The installer keeps your data in your Windows profile. The portable file keeps it in a `PokePings Launcher Data` folder next to itself, so you can carry it on a USB stick (see [Your data](#your-data)).
 
 Needs Windows 10 or 11, 64-bit.
 
-### Windows will show a warning
+### Getting past the Windows warnings
 
-The files are not code-signed. A signing certificate costs money and this project does not have one yet. Because of that, Windows SmartScreen shows "Windows protected your PC" the first time you run the file.
+The files are not code-signed yet, so Windows does not know who made them and may stop them the first time. Only do the steps below for a file you downloaded from the [Releases page](https://github.com/capytesla/pokepings-launcher/releases/latest). If you got it anywhere else, delete it.
 
-If you downloaded it from the Releases page above, choose **More info**, then **Run anyway**.
+**"Windows protected your PC" (SmartScreen)**
 
-Only do this for a file from that page. If you got the file anywhere else, delete it.
+1. Click **More info**.
+2. Click **Run anyway**.
+
+This only lets this one file through. SmartScreen stays on for everything else, so there is no need to turn it off.
+
+**"Smart App Control blocked an app" (Windows 11)**
+
+Smart App Control has no **Run anyway** button. To use the app you have to turn it off:
+
+1. Open **Windows Security** from the Start menu.
+2. Go to **App & browser control**, then **Smart App Control settings**.
+3. Choose **Off**.
+
+Know before you do this:
+
+- On some versions of Windows, Smart App Control cannot be turned back on without resetting Windows.
+- It stays off for every app, not just this one. Windows Defender and SmartScreen keep protecting you.
+
+A signed version is on the way. Once it is out, neither warning will appear and you will not need to change any setting.
 
 ### Check your download
 
@@ -73,19 +91,19 @@ Closing the launcher window does not close your browsers.
 
 ## Your data
 
-Everything is stored on your PC, in one folder:
+Everything is stored on your PC, in one folder. If you installed the app, it is:
 
 ```
 %APPDATA%\PokePings Launcher
 ```
 
-To open it, press Windows+R, paste that line and press Enter. The app can also open the folder for you.
+To open it, press Windows+R, paste that line and press Enter. If you use the portable file, it is the `PokePings Launcher Data` folder next to the file. The app can also open the folder for you.
 
 To delete your data:
 
 - **One browser:** clear its data in the app. This signs it out everywhere.
 - **Everything:** close the app, then delete the folder above.
-- **When uninstalling:** the uninstaller asks if you also want to delete your browsers and settings. If you used the portable file, delete the folder above yourself.
+- **When uninstalling:** the uninstaller asks if you also want to delete your browsers and settings. If you used the portable file, delete its `PokePings Launcher Data` folder yourself.
 
 [PRIVACY.md](PRIVACY.md) lists exactly what is in the folder.
 
