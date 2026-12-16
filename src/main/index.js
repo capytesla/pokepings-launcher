@@ -47,6 +47,7 @@ function getState() {
     browsers,
     launch,
     recoverable: keeper.previous ? { count: keeper.previous.count, at: keeper.previous.at } : null,
+    wiping: wiping && { total: wiping.total, done: [...wiping.done] },
     update: { ...updates.state, supported: updates.supported },
     displays: screen.getAllDisplays().map((d, i) => ({
       id: d.id, label: d.label || `Monitor ${i + 1}`, primary: d.id === primary,
@@ -94,13 +95,33 @@ function showLauncher() {
   launcherWindow.loadFile(path.join(__dirname, '../renderer/launcher/index.html'));
 }
 
+// Profiles whose data is being wiped, for the launcher to show progress: { total, done: [ids] }.
+let wiping = null;
+const WIPE_AT_ONCE = 8;
+
 async function clearProfileData(ids) {
-  for (const id of ids) {
-    if (manager.isOpen(id)) manager.close(id);
-    const ses = session.fromPartition(`persist:pp-${id}`);
-    await ses.clearStorageData();
-    await ses.clearCache();
-    security.forgetPermissions?.(ses);
+  if (!ids.length) return;
+  wiping = { total: ids.length, done: [] };
+  pushState();
+  try {
+    // Several at once: one by one, a hundred profiles took about ten seconds.
+    let next = 0;
+    const worker = async () => {
+      while (next < ids.length) {
+        const id = ids[next++];
+        if (manager.isOpen(id)) manager.close(id);
+        const ses = session.fromPartition(`persist:pp-${id}`);
+        await ses.clearStorageData();
+        await ses.clearCache();
+        security.forgetPermissions?.(ses);
+        wiping.done.push(id);
+        pushState();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(WIPE_AT_ONCE, ids.length) }, worker));
+  } finally {
+    wiping = null;
+    pushState();
   }
 }
 

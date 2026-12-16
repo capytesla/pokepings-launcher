@@ -10,6 +10,7 @@
   const selected = new Set();
   let order = null; // ids in the order shown while a move is being saved
   let anchor = null; // last ticked row, for shift-click ranges
+  let busy = null; // { verb: 'Deleting' | 'Clearing', ids: Set } while a delete or clear runs
 
   const profileOf = (id) => PP.state.profiles.find((p) => p.id === id);
   const ids = () => order ?? PP.state.profiles.map((p) => p.id);
@@ -94,13 +95,16 @@
   function paint(row, profile, browser) {
     const status = browser?.status ?? 'idle';
     const isSelected = selected.has(profile.id);
-    const seen = [profile.name, profile.color, profile.link, profile.paused, status, isSelected].join('\n');
+    const working = busy?.ids.has(profile.id) ? (PP.state.wiping?.done.includes(profile.id) ? 'done' : 'working') : '';
+    const seen = [profile.name, profile.color, profile.link, profile.paused, status, isSelected, working].join('\n');
     if (seen === row.seen) return;
     row.seen = seen;
     const { name } = profile;
     row.node.style.setProperty('--c', profile.color);
     attr(row.node, 'data-paused', profile.paused ? '' : null);
     attr(row.node, 'data-selected', isSelected ? '' : null);
+    attr(row.node, 'data-busy', working || null);
+    row.node.inert = Boolean(working);
     if (row.check.checked !== isSelected) row.check.checked = isSelected;
     if (!row.name.edited && row.name.value !== name) row.name.value = name;
     if (!row.link.edited && row.link.value !== (profile.link ?? '')) row.link.value = profile.link ?? '';
@@ -130,8 +134,16 @@
       if (known.has(id)) continue;
       const hadFocus = row.node.contains(document.activeElement);
       const neighbour = row.node.nextElementSibling ?? row.node.previousElementSibling;
-      row.node.remove();
       rows.delete(id);
+      // Deleted rows fold away instead of vanishing.
+      const gone = row.node;
+      if (gone.dataset.busy && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gone.classList.add('leaving');
+        gone.addEventListener('animationend', () => gone.remove(), { once: true });
+        setTimeout(() => gone.remove(), 600);
+      } else {
+        gone.remove();
+      }
       if (hadFocus) (neighbour?.row.name ?? $('add-count')).focus();
     }
     ids().forEach((id, i) => {
@@ -158,9 +170,16 @@
     add.disabled = $('add-go').disabled = room <= 0;
     attr($('add-go'), 'title', room <= 0 ? `${PP.MAX} is the most you can have` : null);
 
-    show($('bulk-bar'), selected.size > 0);
-    show($('profiles-bar'), selected.size === 0);
-    if (selected.size) {
+    const working = Boolean(busy);
+    show($('bulk-bar'), selected.size > 0 || working);
+    show($('profiles-bar'), selected.size === 0 && !working);
+    attr($('bulk-bar'), 'data-busy', working ? '' : null);
+    for (const id of ['bulk-pause', 'bulk-clear', 'bulk-delete', 'bulk-none']) show($(id), !working);
+    if (working) {
+      const done = Math.min(state.wiping?.done.length ?? 0, busy.ids.size);
+      text($('bulk-count'), `${busy.verb} ${busy.ids.size === 1 ? nameOf([...busy.ids][0]) : `${done} of ${busy.ids.size}`}…`);
+      $('bulk-bar').style.setProperty('--done', `${busy.ids.size ? (done / busy.ids.size) * 100 : 0}%`);
+    } else if (selected.size) {
       text($('bulk-count'), `${selected.size} selected`);
       const allPaused = [...selected].every((id) => profileOf(id).paused);
       text($('bulk-pause').lastElementChild, allPaused ? 'Resume' : 'Pause');
@@ -194,14 +213,25 @@
     const yes = await PP.confirm(`Clear the data of ${subject(list)}?`,
       `This signs ${list.length === 1 ? 'it' : 'them'} out everywhere and removes cookies and saved site data.${
         open ? ` ${open === 1 ? (list.length === 1 ? 'It is' : '1 is') : `${open} are`} open and will close first.` : ''}`, 'Clear data');
-    if (yes && await PP.attempt(() => PP.api.clearProfileData(list), error)) PP.say('Data cleared');
+    if (yes && await working('Clearing', list, () => PP.api.clearProfileData(list))) PP.say('Data cleared');
   }
   async function removeProfiles(list) {
     const open = openAmong(list);
     const yes = await PP.confirm(`Delete ${subject(list)}?`,
       `${list.length === 1 ? 'Its' : 'Their'} logins and site data go too. This cannot be undone.${
         open ? ` ${open === 1 ? (list.length === 1 ? 'It is' : '1 is') : `${open} are`} open and will close.` : ''}`, 'Delete');
-    if (yes) await PP.attempt(() => PP.api.removeProfiles(list), error);
+    if (yes && await working('Deleting', list, () => PP.api.removeProfiles(list))) PP.say(list.length === 1 ? 'Profile deleted' : `${list.length} profiles deleted`);
+  }
+
+  async function working(verb, list, action) {
+    busy = { verb, ids: new Set(list) };
+    PP.renderProfiles();
+    try {
+      return await PP.attempt(action, error);
+    } finally {
+      busy = null;
+      PP.renderProfiles();
+    }
   }
 
   $('add-form').addEventListener('submit', async (e) => {
