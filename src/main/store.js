@@ -285,7 +285,8 @@ class Store extends EventEmitter {
     const mainIsUsed = first !== undefined && first === main;
     this.#goodText = main.data && !(mainIsUsed && lost) ? main.text : null;
     this.#rescueFirst = main.exists && (!main.data || (mainIsUsed && lost));
-    this.#dirty = lost || (!mainIsUsed && (main.exists || first !== undefined));
+    // A first run saves its defaults, so the data folder exists from the start.
+    this.#dirty = lost || !mainIsUsed;
     if (this.#dirty) this.#schedule(SAVE_DELAY);
     return this;
   }

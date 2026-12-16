@@ -24,6 +24,7 @@ const expected = {
   EnableNodeCliInspectArguments: FuseState.DISABLE,
   OnlyLoadAppFromAsar: FuseState.ENABLE,
   EnableEmbeddedAsarIntegrityValidation: FuseState.ENABLE,
+  EnableCookieEncryption: FuseState.ENABLE,
 };
 for (const [name, state] of Object.entries(expected)) {
   assert.equal(fuses[FuseV1Options[name]], state, `Fuse ${name} is not ${FuseState[state]}`);
@@ -48,7 +49,7 @@ const env = { ...process.env, POKEPINGS_DATA_DIR: dataDir };
 delete env.ELECTRON_RUN_AS_NODE;
 
 const started = Date.now();
-const child = spawn(exe, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn(exe, ['--minimized'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let output = '';
 child.stdout.on('data', (d) => { output += d; });
 child.stderr.on('data', (d) => { output += d; });
