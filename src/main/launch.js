@@ -120,7 +120,8 @@ class LaunchController extends EventEmitter {
     const slot = this._slots(kind, displayId, ids.length);
     for (const item of pending) if (ids.includes(item.profileId)) item.slot = slot(ids.indexOf(item.profileId));
     ids.forEach((id, i) => {
-      if (!this.manager.isOpen(id)) return;
+      // One still loading is placed by _open when it arrives; placing it now would show it before its toolbar is ready.
+      if (!this.manager.isOpen(id) || this._opening.has(id)) return;
       try {
         this.manager.place(id, slot(i)());
       } catch (error) {
@@ -214,10 +215,18 @@ class LaunchController extends EventEmitter {
         run.total--;
       }
     } catch (error) {
-      item.outcome = 'failed';
-      item.error = error;
-      run.failed++;
-      console.error(`Could not open browser ${item.profileId}:`, error);
+      if (run.cancelled || item.outcome === 'skipped' || /closed while opening/i.test(error?.message ?? '')) {
+        // Closed by the person (Close all, a tile's close button) while it was opening.
+        if (item.outcome !== 'skipped') {
+          item.outcome = 'skipped';
+          run.total--;
+        }
+      } else {
+        item.outcome = 'failed';
+        item.error = error;
+        run.failed++;
+        console.error(`Could not open browser ${item.profileId}:`, error);
+      }
     }
     this.emit('change');
   }

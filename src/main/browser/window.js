@@ -319,7 +319,8 @@ class BrowserWindowView extends EventEmitter {
     this.selectTab(this.tabs[activeTab] ?? this.tabs[0]);
     await uiReady;
     if (this.closed) throw new Error('This browser was closed while it was opening.');
-    if (this.startMaximized) this.quietly(() => this.win.maximize());
+    if (this.startMaximized && BaseWindow.getFocusedWindow()) this.quietly(() => this.win.maximize());
+    else if (this.startMaximized) this.fillWithoutFocus();
     else this.win.showInactive();
     this.layout();
     this.changed();
@@ -335,6 +336,21 @@ class BrowserWindowView extends EventEmitter {
     if (!before || before === this.win) { fn(); return; }
     this.handBack = { to: before, until: Date.now() + graceMs };
     try { fn(); } finally { this.returnFocus(); }
+  }
+
+  /**
+   * Maximizing always activates a window, which would take the keyboard from whatever other program the person is
+   * typing in. So the window fills the screen without being maximized, and becomes maximized once they click into it.
+   */
+  fillWithoutFocus() {
+    this.win.setBounds(screen.getDisplayMatching(this.win.getBounds()).workArea);
+    this.win.showInactive();
+    this.maximizeOnFocus = true;
+    this.win.once('focus', () => {
+      if (!this.maximizeOnFocus || this.closed) return;
+      this.maximizeOnFocus = false;
+      this.win.maximize();
+    });
   }
 
   /** True when the focus this window just got was not meant for it and has been given back. */
@@ -387,7 +403,8 @@ class BrowserWindowView extends EventEmitter {
     const { bounds, maximized } = wanted;
     const display = (rect) => screen.getDisplayMatching(rect).id;
     const same = (a, b) => ['x', 'y', 'width', 'height'].every((k) => a[k] === b[k]);
-    const settled = () => !win.isMinimized() && !win.isFullScreen() && win.isMaximized() === maximized
+    const isMax = () => win.isMaximized() || Boolean(this.maximizeOnFocus);
+    const settled = () => !win.isMinimized() && !win.isFullScreen() && isMax() === maximized
       && (maximized ? display(win.getBounds()) === display(bounds) : same(win.getBounds(), bounds));
     if (settled() || wanted.tries++ >= PLACE_TRIES) {
       // Checked once more after a pause: a maximize that was still under way can undo what was just set.
@@ -398,12 +415,14 @@ class BrowserWindowView extends EventEmitter {
       this.quietly(() => {
         if (win.isFullScreen()) win.setFullScreen(false);
         if (win.isMinimized()) { win.showInactive(); return; }
-        if (maximized && win.isMaximized() && display(win.getBounds()) === display(bounds)) return;
+        if (maximized && isMax() && display(win.getBounds()) === display(bounds)) return;
+        this.maximizeOnFocus = false;
         if (win.isMaximized()) win.unmaximize();
         win.setBounds(bounds);
         // Crossing to a monitor with another scale makes Windows rescale the size that was just set.
         if (!same(win.getBounds(), bounds)) win.setBounds(bounds);
-        if (maximized) win.maximize();
+        if (maximized && BaseWindow.getFocusedWindow()) win.maximize();
+        else if (maximized) this.fillWithoutFocus();
       }, PLACE_SETTLE_MS);
     }
     this.placeTimer = setTimeout(() => this.applyPlacement(), PLACE_SETTLE_MS);
@@ -474,7 +493,7 @@ class BrowserWindowView extends EventEmitter {
       activeId: active?.id ?? null,
       canGoBack: Boolean(history?.canGoBack()),
       canGoForward: Boolean(history?.canGoForward()),
-      maximized: open && this.win.isMaximized(),
+      maximized: open && (this.win.isMaximized() || Boolean(this.maximizeOnFocus)),
       fullscreen: open && this.win.isFullScreen(),
       zoom: history ? active.wc.getZoomFactor() : 1,
       find: { open: this.find.open, matches: this.find.matches, active: this.find.active },
@@ -497,7 +516,7 @@ class BrowserWindowView extends EventEmitter {
       tabs: this.tabs.map((t) => this.reopenableUrl(t)),
       activeTab: Math.max(0, this.tabs.indexOf(this.active)),
       bounds: this.win.getNormalBounds(),
-      maximized: this.win.isMaximized(),
+      maximized: this.win.isMaximized() || Boolean(this.maximizeOnFocus),
     };
   }
 

@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path');
 const os = require('node:os');
-const { app, BrowserWindow, screen, session, shell, dialog } = require('electron');
+const { app, BaseWindow, BrowserWindow, screen, session, shell, dialog } = require('electron');
 
 if (process.env.POKEPINGS_DATA_DIR) app.setPath('userData', path.resolve(process.env.POKEPINGS_DATA_DIR));
 // The portable EXE keeps its data next to itself, so it can live on a USB stick.
@@ -139,6 +139,9 @@ function start() {
     getLauncherWindow: () => launcherWindow,
   });
   for (const source of [store, manager, launcher]) source.on(source === manager ? 'changed' : 'change', pushState);
+  launcher.on('change', () => {
+    if (!launcher.state.active && BaseWindow.getAllWindows().length === 0) app.quit();
+  });
   manager.on('closed', pushState);
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, pushState);
   setInterval(pushState, 10_000).unref();
@@ -152,7 +155,8 @@ function start() {
 }
 
 // Closing the launcher leaves the browsers alone; the app ends when the last window is gone.
-app.on('window-all-closed', () => app.quit());
+// A launch still running counts as open: the person may close the launcher and the first browsers before the rest arrive.
+app.on('window-all-closed', () => { if (!launcher?.state.active) app.quit(); });
 app.on('before-quit', () => {
   if (!keeper) return;
   launcher.cancel();

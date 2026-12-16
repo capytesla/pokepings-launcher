@@ -7,6 +7,7 @@ const CHECK_EVERY_MS = 5000; // moving a window is not necessarily a manager cha
 const CLOSED_GRACE_MS = 2000;
 const MASS_CLOSE_SPACING_MS = 250;
 const QUIT_STALLED_MS = 5000;
+const CLOSING_ROUND_MS = 60_000;
 
 /**
  * Keeps one file with two separate parts:
@@ -28,6 +29,14 @@ class SessionKeeper {
     this._meant = new Set(); // profiles that "Close all" is closing
     this._quitting = false;
     this._started = false;
+    this._beforeClosing = null; // the browsers open before the person started closing them, for "reopen on start"
+    this._lastCloseAt = 0;
+  }
+
+  /** Browsers that are about to be closed on purpose (deleted or wiped), so it is not taken for a crash. */
+  expectClose(ids) {
+    for (const id of ids) this._meant.add(id);
+    this._beforeClosing = null;
   }
 
   /** { count, at (ms since epoch), windows } or null. Windows of deleted profiles are left out. */
@@ -48,6 +57,7 @@ class SessionKeeper {
     const closeAll = manager.closeAll.bind(manager);
     manager.closeAll = async (...args) => {
       this._meant = new Set(manager.openIds());
+      this._beforeClosing = null;
       try {
         return await closeAll(...args);
       } finally {
@@ -74,6 +84,11 @@ class SessionKeeper {
     const ended = times.length > 1 &&
       (Math.max(...times) - Math.min(...times)) / (times.length - 1) < MASS_CLOSE_SPACING_MS;
     if (!ended) this._closed.clear();
+    // The app only quits once its last window has closed, so for "reopen on start" keep what was open before the
+    // person began closing them.
+    if (!ended && this.store.settings.restoreOnStart && this._beforeClosing) {
+      for (const [id, window] of this._beforeClosing) if (!this._windows.has(id)) this._closed.set(id, { window, at: Date.now() });
+    }
     if (!this._write(!ended)) this._write(!ended);
     this._watchQuit();
   }
@@ -122,6 +137,10 @@ class SessionKeeper {
       this._watchQuit();
       return;
     }
+    // Closes less than a minute apart belong to one round of closing everything down.
+    const now = Date.now();
+    if (!this._meant.has(id) && now - this._lastCloseAt > CLOSING_ROUND_MS) this._beforeClosing = new Map(this._windows);
+    if (!this._meant.has(id)) this._lastCloseAt = now;
     this._gone(id);
     this._saveSoon(WRITE_DELAY_MS);
   }
@@ -158,6 +177,7 @@ class SessionKeeper {
     }
     const now = Date.now();
     const open = new Map(seen.map((w) => [w.profileId, w]));
+    if (seen.some((w) => !this._windows.has(w.profileId) && !this._closed.has(w.profileId))) this._beforeClosing = null;
     for (const [id, { at }] of this._closed) {
       if (open.has(id) || Math.abs(now - at) >= CLOSED_GRACE_MS) this._closed.delete(id);
     }
@@ -271,7 +291,16 @@ function writeAtomic(file, text) {
   } finally {
     fs.closeSync(handle);
   }
-  fs.renameSync(temporary, file);
+  // A virus scanner can hold the file for a moment.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(temporary, file);
+      return;
+    } catch (error) {
+      if (attempt >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+    }
+  }
 }
 
 module.exports = { SessionKeeper };

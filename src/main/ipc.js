@@ -169,6 +169,7 @@ function registerIpc({ store, manager, launcher, keeper, getState, pushState, ge
   }
 
   async function closed(list) {
+    keeper.expectClose?.(list);
     for (const profileId of list) launcher.skip(profileId);
     await settled(list);
     const waiting = list.filter((profileId) => manager.isOpen(profileId));
@@ -252,7 +253,8 @@ function registerIpc({ store, manager, launcher, keeper, getState, pushState, ge
     focusBrowser: ([profileId]) => { manager.focus(open(id(profileId))); },
     closeBrowser: ([profileId]) => {
       const target = existing(id(profileId)).id;
-      if (!launcher.skip(target) && manager.isOpen(target)) manager.close(target);
+      launcher.skip(target);
+      if (manager.isOpen(target)) manager.close(target);
     },
     reloadBrowser: ([profileId]) => { manager.reload(open(id(profileId))); },
 

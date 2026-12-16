@@ -199,7 +199,7 @@ test('windows ended all together from outside are kept, with or without the quit
 });
 
 test('closing the last windows by hand one after another is a clean exit', (t) => {
-  const { run, tick } = setup(t, { restoreOnStart: true });
+  const { run, tick } = setup(t, { restoreOnStart: false });
   const { manager, keeper } = run();
   manager.add('p0');
   manager.add('p1');
@@ -208,6 +208,35 @@ test('closing the last windows by hand one after another is a clean exit', (t) =
   manager.remove('p1');
   keeper.markClean();
   assert.equal(run().keeper.previous, null);
+});
+
+test('with reopen on start, browsers closed by hand before quitting come back', (t) => {
+  const { run, tick } = setup(t, { restoreOnStart: true });
+  const { manager, keeper } = run();
+  manager.add('p0');
+  manager.add('p1');
+  tick(120_000);
+  manager.remove('p0');
+  tick(3000);
+  manager.remove('p1');
+  tick(3000);
+  keeper.markClean();
+  assert.deepEqual(ids(run().keeper).sort(), ['p0', 'p1']);
+});
+
+test('with reopen on start, a browser closed long before the others stays closed', (t) => {
+  const { run, tick } = setup(t, { restoreOnStart: true });
+  const { manager, keeper } = run();
+  manager.add('p0');
+  manager.add('p1');
+  manager.add('p2');
+  manager.remove('p0');
+  tick(120_000);
+  manager.remove('p1');
+  tick(2000);
+  manager.remove('p2');
+  keeper.markClean();
+  assert.deepEqual(ids(run().keeper).sort(), ['p1', 'p2']);
 });
 
 test('recording resumes when the quit does not happen', (t) => {
