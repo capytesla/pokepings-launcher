@@ -33,6 +33,9 @@ jobs:
         #   WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       - name: Start the packed app once
         run: npm run smoke
+      - name: Release notes from CHANGELOG.md
+        shell: bash
+        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > dist/release-notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -43,6 +46,7 @@ jobs:
             dist/PokePings-Launcher-Portable-*.exe
             dist/SHA256SUMS.txt
             dist/latest.yml
+            dist/release-notes.md
 
   publish:
     needs: build
@@ -62,6 +66,11 @@ jobs:
           cd release
           sha256sum -c SHA256SUMS.txt
           grep -q "path: PokePings-Launcher-Setup-${GITHUB_REF_NAME#v}.exe" latest.yml
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+          # The notes come from CHANGELOG.md; the comparison link goes from the latest release before this one.
+          previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -n "$previous" ] && [ "$previous" != "$GITHUB_REF_NAME" ]; then
+            printf '\n**Full changelog:** %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$GITHUB_REF_NAME" >> release-notes.md
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file release-notes.md \
             --title "PokePings Launcher ${GITHUB_REF_NAME#v}" \
             PokePings-Launcher-Setup-*.exe PokePings-Launcher-Portable-*.exe SHA256SUMS.txt latest.yml
