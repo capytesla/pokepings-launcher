@@ -197,7 +197,17 @@ function prepareSession(session, { getWindow } = {}) {
       return false;
     }).then(callback);
   });
+  // One save dialog at a time per profile, so a page cannot bury the user in dialogs.
+  let asking = false;
   session.on('will-download', (_event, item) => {
+    if (asking) {
+      item.cancel();
+      return;
+    }
+    asking = true;
+    const answered = () => { asking = false; };
+    item.once('updated', answered);
+    item.once('done', answered);
     // No save path is set, so Electron opens the normal save dialog.
     item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), path.basename(item.getFilename())) });
   });

@@ -25,6 +25,11 @@ const MAX_FAVICON_BYTES = 150_000;
 // Once pages in a window have opened this many tabs or popups within OPEN_WINDOW_MS, more are refused.
 const MAX_OPENS = 20;
 const OPEN_WINDOW_MS = 2000;
+// How long after a view is hidden or removed Chromium may still move the focus because of it.
+const FOCUS_GRACE_MS = 300;
+// place() looks again this often, at most this many times, until the window is where it should be.
+const PLACE_SETTLE_MS = 120;
+const PLACE_TRIES = 8;
 
 const PAGE_PREFERENCES = {
   sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false,
@@ -48,6 +53,7 @@ const isErrorPage = (url) => typeof url === 'string' && url.startsWith(ERROR_PAG
 function isAllowedUrl(url) {
   const u = parseUrl(url);
   if (!u) return false;
+  if (u.protocol === 'file:' && u.hostname) return false; // a network share would receive the Windows sign-in
   return ['http:', 'https:', 'file:', 'pokepings:'].includes(u.protocol) || u.href === 'about:blank';
 }
 
@@ -55,6 +61,44 @@ function isAllowedUrl(url) {
 function isAllowedFromPage(url, from) {
   if (isInternal(url)) return isInternal(from);
   return isAllowedUrl(url) || /^blob:https?:/.test(url) || /^about:blank[#?]/.test(url);
+}
+
+/** The body, or null as soon as it is longer than max: a page chooses where its icon comes from. */
+async function readCapped(response, max) {
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > max) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Width and height a PNG or ICO file declares about itself, without decoding it. Null for other formats. */
+function declaredSize(bytes) {
+  if (!bytes || bytes.length < 24) return null;
+  if (bytes.readUInt32BE(0) === 0x89504e47) return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  if (bytes.readUInt32LE(0) === 0x00010000) {
+    // Icon entries hold at most 256 px, but an entry can contain a PNG that says otherwise.
+    const count = bytes.readUInt16LE(4);
+    let width = 0, height = 0;
+    for (let i = 0; i < count && 6 + i * 16 + 16 <= bytes.length; i++) {
+      const offset = bytes.readUInt32LE(6 + i * 16 + 12);
+      const inner = declaredSize(bytes.subarray(offset));
+      width = Math.max(width, inner?.width ?? (bytes[6 + i * 16] || 256));
+      height = Math.max(height, inner?.height ?? (bytes[6 + i * 16 + 1] || 256));
+    }
+    return count ? { width, height } : null;
+  }
+  return null;
 }
 
 const errorPageUrl = (code, url) => `${ERROR_PAGE}?${new URLSearchParams({ code: String(code), url })}`;
@@ -192,6 +236,8 @@ class BrowserWindowView extends EventEmitter {
     this.htmlMadeFullscreen = false;   // the window went fullscreen because of it, so it goes back with it
     this.showUiInFullscreen = false;
     this.handBack = null;              // see quietly
+    this.placement = null;             // see place
+    this.placeTimer = null;
     this.find = { open: false, text: '', matches: 0, active: 0 };
     this.stateTimer = null;
     this.uiCrashes = 0;
@@ -251,6 +297,7 @@ class BrowserWindowView extends EventEmitter {
     if (this.closed) return;
     this.closed = true;
     clearTimeout(this.stateTimer);
+    clearTimeout(this.placeTimer);
     for (const popup of this.popups) if (!popup.win.isDestroyed()) popup.win.destroy();
     for (const wc of [...this.tabs.map((t) => t.wc), this.ui]) if (alive(wc)) wc.close();
     this.popups.clear();
@@ -312,10 +359,8 @@ class BrowserWindowView extends EventEmitter {
 
   raise() {
     if (this.closed) return;
-    this.quietly(() => {
-      if (this.win.isMinimized()) this.win.restore();
-      this.win.moveTop();
-    });
+    if (this.win.isMinimized()) this.win.showInactive();
+    this.win.moveTop();
   }
 
   fit(bounds, maximized) {
@@ -323,22 +368,45 @@ class BrowserWindowView extends EventEmitter {
     return fitBounds(maximized ? restoredBounds(bounds, workArea) : bounds, [workArea, ...screen.getAllDisplays().map((d) => d.workArea)]);
   }
 
+  /**
+   * Windows finishes maximizing, restoring and un-minimizing a little after it is asked, and ignores or undoes
+   * changes made meanwhile. So the wanted placement is kept and applied again until the window really has it;
+   * a newer call replaces it, which makes the last call win.
+   */
   place({ x, y, width, height, maximized }) {
     if (this.closed) return;
+    this.placement = { bounds: this.fit({ x, y, width, height }, maximized), maximized: Boolean(maximized), tries: 0 };
+    this.applyPlacement();
+  }
+
+  applyPlacement() {
+    clearTimeout(this.placeTimer);
+    const wanted = this.placement;
+    if (this.closed || !wanted) return;
     const { win } = this;
-    const bounds = this.fit({ x, y, width, height }, maximized);
+    const { bounds, maximized } = wanted;
     const display = (rect) => screen.getDisplayMatching(rect).id;
-    this.quietly(() => {
-      if (win.isFullScreen()) win.setFullScreen(false);
-      if (win.isMinimized()) win.restore();
-      if (maximized && win.isMaximized() && display(win.getBounds()) === display(bounds)) return;
-      if (win.isMaximized()) win.unmaximize();
-      win.setBounds(bounds);
-      // Crossing to a monitor with another scale makes Windows rescale the size that was just set.
-      const now = win.getBounds();
-      if (['x', 'y', 'width', 'height'].some((k) => now[k] !== bounds[k])) win.setBounds(bounds);
-      if (maximized) win.maximize();
-    });
+    const same = (a, b) => ['x', 'y', 'width', 'height'].every((k) => a[k] === b[k]);
+    const settled = () => !win.isMinimized() && !win.isFullScreen() && win.isMaximized() === maximized
+      && (maximized ? display(win.getBounds()) === display(bounds) : same(win.getBounds(), bounds));
+    if (settled() || wanted.tries++ >= PLACE_TRIES) {
+      // Checked once more after a pause: a maximize that was still under way can undo what was just set.
+      if (wanted.confirmed || wanted.tries > PLACE_TRIES) { this.placement = null; return; }
+      wanted.confirmed = true;
+    } else {
+      wanted.confirmed = false;
+      this.quietly(() => {
+        if (win.isFullScreen()) win.setFullScreen(false);
+        if (win.isMinimized()) { win.showInactive(); return; }
+        if (maximized && win.isMaximized() && display(win.getBounds()) === display(bounds)) return;
+        if (win.isMaximized()) win.unmaximize();
+        win.setBounds(bounds);
+        // Crossing to a monitor with another scale makes Windows rescale the size that was just set.
+        if (!same(win.getBounds(), bounds)) win.setBounds(bounds);
+        if (maximized) win.maximize();
+      }, PLACE_SETTLE_MS);
+    }
+    this.placeTimer = setTimeout(() => this.applyPlacement(), PLACE_SETTLE_MS);
   }
 
   layout() {
@@ -371,6 +439,15 @@ class BrowserWindowView extends EventEmitter {
 
   urlOf(page) { return realUrl((alive(page.wc) && page.wc.getURL()) || page.target || NEW_TAB); }
 
+  /**
+   * What the address bar shows. A tab a page opened shows only what it has really loaded: its target may never load
+   * while the opener writes its own content into it.
+   */
+  displayUrlOf(page) {
+    if (page.openedByPage && !page.committed) return (alive(page.wc) && page.wc.getURL()) || 'about:blank';
+    return this.urlOf(page);
+  }
+
   /** blob: and similar addresses mean nothing once their page is gone. */
   reopenableUrl(page) {
     const url = this.urlOf(page);
@@ -391,7 +468,7 @@ class BrowserWindowView extends EventEmitter {
     return {
       profile: { id: this.profile.id, name: this.profile.name, color: this.profile.color },
       tabs: this.tabs.filter((t) => alive(t.wc)).map((t) => ({
-        id: t.id, title: this.titleOf(t), url: this.urlOf(t), favicon: t.favicon,
+        id: t.id, title: this.titleOf(t), url: this.displayUrlOf(t), favicon: t.favicon,
         loading: t.wc.isLoading(), audible: t.wc.isCurrentlyAudible(), muted: t.wc.isAudioMuted(),
       })),
       activeId: active?.id ?? null,
@@ -439,7 +516,7 @@ class BrowserWindowView extends EventEmitter {
       webPreferences: { ...PAGE_PREFERENCES, session: this.session }, ...(adopt && { webContents: adopt }),
     });
     const tab = {
-      id: nextTabId++, view, wc: view.webContents, target: url, openerId: opener?.id,
+      id: nextTabId++, view, wc: view.webContents, target: url, openerId: opener?.id, openedByPage: Boolean(adopt),
       favicon: null, committed: false, crashed: false, navigation: 0,
     };
     if (index === undefined) {
@@ -475,7 +552,7 @@ class BrowserWindowView extends EventEmitter {
       this.layout();
       tab.view.setVisible(true);
       // Hiding or removing the view that last had the focus makes Chromium focus another one, window included.
-      this.quietly(() => previous?.view.setVisible(false));
+      this.quietly(() => previous?.view.setVisible(false), FOCUS_GRACE_MS);
     }
     this.focusPage();
     this.changed();
@@ -525,7 +602,7 @@ class BrowserWindowView extends EventEmitter {
     this.quietly(() => {
       this.win.contentView.removeChildView(tab.view);
       if (alive(tab.wc)) tab.wc.close();
-    });
+    }, FOCUS_GRACE_MS);
     this.changed();
   }
 
@@ -610,11 +687,13 @@ class BrowserWindowView extends EventEmitter {
         const response = await this.session.fetch(url, { signal: AbortSignal.timeout(10_000) });
         const type = (response.headers.get('content-type') ?? '').split(';')[0].trim();
         if (response.ok && (!type || type.startsWith('image/') || type === 'application/octet-stream')) {
-          const bytes = Buffer.from(await response.arrayBuffer());
-          const image = nativeImage.createFromBuffer(bytes);
+          const bytes = await readCapped(response, MAX_FAVICON_BYTES);
+          // Decoding happens in this unsandboxed process, so only images that say they are small are decoded here.
+          const size = declaredSize(bytes);
+          const image = size && size.width <= 256 && size.height <= 256 ? nativeImage.createFromBuffer(bytes) : nativeImage.createEmpty();
           if (!image.isEmpty()) {
             favicon = (image.getSize().width > 32 ? image.resize({ width: 32, quality: 'best' }) : image).toDataURL();
-          } else if (bytes.length && bytes.length <= MAX_FAVICON_BYTES) {
+          } else if (bytes?.length && bytes.length <= 32_000) { // drawn by the sandboxed toolbar instead
             favicon = `data:${type.startsWith('image/') ? type : 'image/x-icon'};base64,${bytes.toString('base64')}`;
           }
         }
@@ -691,7 +770,10 @@ class BrowserWindowView extends EventEmitter {
       if (!isAllowedFromPage(details.url, wc.getURL())) details.preventDefault();
     };
     on('will-navigate', guard);
-    on('will-redirect', (details) => { if (details.isMainFrame) guard(details); });
+    // A server can never redirect onto our own pages, whatever page the tab is on now.
+    on('will-redirect', (details) => {
+      if (details.isMainFrame && (isInternal(details.url) || !isAllowedFromPage(details.url, wc.getURL()))) details.preventDefault();
+    });
     on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) page.navigation++; });
     on('did-navigate', (_e, url) => {
       page.leaveQuietly = false;
@@ -781,8 +863,10 @@ class BrowserWindowView extends EventEmitter {
     // No address bar here, so the title says which site is asking for a password.
     const retitle = () => {
       if (!popup.isLive()) return;
-      const host = parseUrl(this.urlOf(popup))?.host;
-      win.setTitle([host, popup.wc.getTitle(), this.profile.name].filter(Boolean).join(' - '));
+      let origin = '';
+      try { origin = popup.wc.mainFrame.origin; } catch { /* frame gone */ }
+      const host = origin && origin !== 'null' ? parseUrl(origin)?.host : '';
+      win.setTitle([host || '(no address)', popup.wc.getTitle(), this.profile.name].filter(Boolean).join(' - '));
     };
     popup.wc.on('page-title-updated', (event) => { event.preventDefault(); retitle(); });
     popup.wc.on('did-navigate', retitle);

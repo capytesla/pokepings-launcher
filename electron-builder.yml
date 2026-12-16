@@ -30,6 +30,8 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   # Cookies and saved logins are encrypted with the user's Windows account (DPAPI).
   enableCookieEncryption: true
+  # Tabs may show local files, but file: pages get no extra rights over other pages.
+  grantFileProtocolExtraPrivileges: false
 
 # The kept languages also decide what websites see as the browser language, so the common ones stay.
 electronLanguages: [en-US, en-GB, da, de, es, es-419, fi, fr, it, ja, ko, nb, nl, pl, pt-BR, pt-PT, sv, zh-CN, zh-TW]

@@ -347,18 +347,36 @@ test('a broken dialog means no', async () => {
 test('downloads go through the save dialog, starting in Downloads, with a bare file name', () => {
   const { session } = website();
   const seen = [];
-  const item = (name) => ({
+  const item = (name) => Object.assign(new EventEmitter(), {
     getFilename: () => name,
     setSaveDialogOptions: (options) => seen.push(options),
     setSavePath: () => { throw new Error('a save path would skip the dialog'); },
+    cancel() { this.cancelled = true; },
   });
   const downloads = electron.app.getPath('downloads');
   for (const name of ['hello.bin', '..\\..\\Windows\\evil.exe', '../../evil.exe', 'C:\\Windows\\evil.exe']) {
     const event = { preventDefault() { throw new Error('downloads are not cancelled'); } };
-    session.emit('will-download', event, item(name), new FakeContents('https://shop.example/'));
+    const download = item(name);
+    session.emit('will-download', event, download, new FakeContents('https://shop.example/'));
     const { defaultPath } = seen.pop();
     assert.equal(path.dirname(defaultPath), downloads, name);
+    download.emit('done');
   }
+});
+
+test('a page cannot open a second save dialog while one is waiting', () => {
+  const { session } = website();
+  const make = () => Object.assign(new EventEmitter(), {
+    getFilename: () => 'x.bin', setSaveDialogOptions() {}, cancel() { this.cancelled = true; },
+  });
+  const first = make(), second = make(), third = make();
+  const event = { preventDefault() {} };
+  session.emit('will-download', event, first, new FakeContents('https://shop.example/'));
+  session.emit('will-download', event, second, new FakeContents('https://shop.example/'));
+  assert.equal(second.cancelled, true);
+  first.emit('updated');
+  session.emit('will-download', event, third, new FakeContents('https://shop.example/'));
+  assert.equal(third.cancelled, undefined);
 });
 
 /* ---- configureApp ---- */

@@ -44,7 +44,7 @@ h1:focus-visible { outline: none; }
   font-weight: 500; white-space: nowrap;
   transition: background-color .12s var(--ease), color .12s var(--ease), border-color .12s var(--ease);
 }
-.btn:hover { background: #2e2845; }
+.btn:hover { background: var(--surface-4); }
 .btn:active { scale: .98; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); padding: 0 8px; }
@@ -93,20 +93,21 @@ body > .layout { grid-row: 3; }
 
 .recover {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
-  min-height: 52px; padding: 10px 24px;
-  background: var(--purple); color: #fff;
-  font-size: 14px; font-weight: 500;
+  min-height: 52px; padding: 8px 16px 8px 24px;
+  background: color-mix(in srgb, var(--purple) 16%, var(--bg)); color: var(--text);
+  border-bottom: 1px solid color-mix(in srgb, var(--purple) 40%, transparent);
+  font-size: 13.5px; font-weight: 500;
 }
+.recover > .i { color: var(--lavender); }
 .recover > p:first-of-type { flex: 1; min-width: 0; }
 .recover .btn { border-color: transparent; }
-.recover .btn.light { background: #fff; color: #1d1147; font-weight: 600; }
-.recover .btn.light:hover { background: #ece8ff; }
-.recover .btn.on-purple { background: transparent; border-color: rgba(255, 255, 255, .45); color: #fff; }
-.recover .btn.on-purple:hover { background: rgba(255, 255, 255, .14); }
-.recover :focus-visible { outline-color: #fff; }
-.recover-error { flex-basis: 100%; font-size: 13px; font-weight: 400; }
-.recover[data-leaving] { background: var(--surface-3); color: var(--text); }
-.recover[data-leaving] .btn.on-purple { border-color: var(--line-strong); }
+.recover .btn.light { background: var(--text); color: var(--bg); }
+.recover .btn.light:hover { background: #fff; }
+.recover .btn.on-purple { background: transparent; border-color: var(--line-strong); color: var(--text); }
+.recover .btn.on-purple:hover { background: rgba(255, 255, 255, .08); }
+.recover-error { flex-basis: 100%; color: var(--danger); font-size: 12.5px; font-weight: 400; }
+.recover[data-leaving] { background: var(--surface-2); border-bottom-color: var(--line); }
+.recover[data-leaving] > .i { color: var(--muted); }
 
 /* ---- Frame ---- */
 
@@ -159,14 +160,14 @@ body > .layout { grid-row: 3; }
   border: 0; border-radius: inherit; background: none; color: inherit; text-align: left;
 }
 .tile-main:focus-visible { outline-offset: -2px; }
-.tile-strip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 9px 0 10px; border-bottom: 1px solid var(--line); }
+.tile-strip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; border-bottom: 1px solid var(--line); }
 .tile-name { display: flex; align-items: center; flex: 1; min-width: 0; white-space: pre; font-size: 12.5px; font-weight: 500; }
 .tile-stem { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tile-tail { flex: none; }
 /* The profile's colour sits where a favicon would. */
 .tile-name::before {
   content: ''; flex: none; width: 9px; height: 9px; margin-right: 7px; border-radius: 3px;
-  background: var(--c); opacity: .5; transition: opacity .25s var(--ease);
+  background: var(--c);
 }
 .tile-page { display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 8px 10px; }
 .tile-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 12.5px; line-height: 17px; }
@@ -177,7 +178,6 @@ body > .layout { grid-row: 3; }
 /* Opens next: lit outline, ring orb. */
 .tile[data-next] { color: var(--muted); border-color: var(--line-strong); }
 .tile[data-next] .tile-name { color: var(--text); }
-.tile[data-next] .tile-name::before { opacity: 1; }
 .tile[data-next] .orb, .tile[data-status="queued"] .orb, .tile[data-status="opening"] .orb { border-color: var(--ping); }
 .tile[data-next] .tile-title { display: block; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-size: 11.5px; }
 
@@ -189,11 +189,10 @@ body > .layout { grid-row: 3; }
 .tile[data-status="opening"] .orb { border-top-color: transparent; animation: spin .7s linear infinite; }
 
 .tile[data-status="open"], .tile[data-status="crashed"] { background: var(--surface-3); border-color: var(--line-strong); color: var(--text); }
-.tile[data-status="open"] .tile-name::before, .tile[data-status="crashed"] .tile-name::before { opacity: 1; }
 .tile[data-status="open"] .tile-strip, .tile[data-status="crashed"] .tile-strip { border-bottom-color: var(--line-strong); }
 .tile[data-status="open"] .orb { border-color: var(--ping); background: var(--ping); }
 .tile[data-status="open"] .tile-meta { color: var(--muted); }
-.tile[data-status="open"]:hover, .tile[data-status="crashed"]:hover { background: #2b2541; }
+.tile[data-status="open"]:hover, .tile[data-status="crashed"]:hover { background: var(--surface-4); }
 .tile[data-status="crashed"] .orb { border-color: var(--danger); background: var(--danger); }
 .tile[data-status="crashed"] .tile-title, .tile[data-error] .tile-title { color: var(--danger); }
 .tile[data-error] .tile-title { font-family: var(--font); font-size: 12px; }
@@ -213,7 +212,7 @@ body > .layout { grid-row: 3; }
 /* Where a window has its buttons, an open tile has its own. */
 .tile-actions {
   position: absolute; top: 0; right: 0; height: var(--strip); display: flex; align-items: center; gap: 0; padding: 0 3px 0 12px;
-  background: linear-gradient(to right, transparent, var(--tile-bg, #2b2541) 12px);
+  background: linear-gradient(to right, transparent, var(--tile-bg, var(--surface-4)) 12px);
   opacity: 0; pointer-events: none;
 }
 .tile:hover .tile-actions, .tile:focus-within .tile-actions { opacity: 1; pointer-events: auto; }
@@ -345,7 +344,7 @@ select.field option::checkmark { color: var(--lavender); }
 .launch:focus-visible { outline-color: #fff; }
 .launch[aria-disabled="true"] { background: var(--surface-3); color: var(--muted); cursor: default; scale: 1; }
 .launch[data-state="running"] { justify-content: space-between; background: var(--surface-3); color: var(--text); }
-.launch[data-state="running"]:hover { background: #2e2845; }
+.launch[data-state="running"]:hover { background: var(--surface-4); }
 .launch-progress { font: 500 13px var(--mono); color: var(--muted); }
 .launch-progress:empty { display: none; }
 .launch-fill {
@@ -358,7 +357,7 @@ select.field option::checkmark { color: var(--lavender); }
 
 .settings-head { display: flex; align-items: center; justify-content: space-between; height: 32px; margin: -4px -8px -4px 0; }
 h2.block-head { font-size: 12.5px; }
-.switches { display: grid; gap: 14px; }
+.switches { display: grid; gap: 12px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
 .switch input {
   appearance: none; position: relative; width: 36px; height: 20px; flex: none; margin: 0; border-radius: 10px;
@@ -426,6 +425,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; }
 .cell:hover { border-color: var(--line-strong); }
 .cell:focus-visible { border-color: var(--lavender); background: var(--bg); outline-offset: 0; outline-width: 1px; }
 .cell[aria-invalid="true"] { border-color: var(--danger); }
+/* An empty own link is not a value: say so in words, not in the font that means "this is a URL". */
+.cell.mono:placeholder-shown { font: 13px var(--font); }
+.cell.mono:not(:placeholder-shown) { color: var(--muted); }
+.row:hover .cell.mono, .cell.mono:focus-visible { color: var(--text); }
 .row .icon-btn[aria-pressed="true"] { color: var(--text); background: var(--surface-3); }
 .empty { max-width: 380px; padding: 32px 0; color: var(--muted); font-size: 14px; line-height: 22px; }
 

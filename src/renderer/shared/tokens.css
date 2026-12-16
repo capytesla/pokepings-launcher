@@ -9,6 +9,7 @@
   --surface: #13101f;
   --surface-2: #1a1629;
   --surface-3: #241f37;
+  --surface-4: #2e2845;  /* hover on --surface-3 */
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .16);
   --text: #f3f1fa;

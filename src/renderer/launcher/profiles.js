@@ -22,7 +22,7 @@
     const check = el('input', { type: 'checkbox', className: 'check' });
     const swatch = el('button', { type: 'button', className: 'swatch' });
     const name = el('input', { type: 'text', className: 'cell', maxLength: 60, autocomplete: 'off', spellcheck: false });
-    const link = el('input', { type: 'text', className: 'cell mono', inputMode: 'url', autocomplete: 'off', spellcheck: false, placeholder: 'Launch link' });
+    const link = el('input', { type: 'text', className: 'cell mono', inputMode: 'url', autocomplete: 'off', spellcheck: false, placeholder: 'Uses the launch link' });
     const orb = el('span', { className: 'orb' });
     const pause = PP.iconButton('pause', '');
     const clear = PP.iconButton('eraser', '');

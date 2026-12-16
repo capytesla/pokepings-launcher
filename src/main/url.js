@@ -28,8 +28,8 @@ function tryUrl(text) {
 
 function fromFilePath(text) {
   const drive = /^[a-z]:[\\/]/i.test(text);
-  const share = /^\\\\[^\\/?.][^\\/]*[\\/][^\\/]/.test(text);
-  if (!drive && !share) return null;
+  // Network shares (\\server\share) are refused: opening one sends the Windows sign-in to that server.
+  if (!drive) return null;
   try { return pathToFileURL(text, { windows: true }).href; } catch { return null; }
 }
 
@@ -72,7 +72,10 @@ function toAddress(cleaned) {
 
   const file = fromFilePath(text);
   if (file) return file;
-  if (/^(https?|file):/i.test(text)) return tryUrl(text)?.href ?? null;
+  if (/^(https?|file):/i.test(text)) {
+    const u = tryUrl(text);
+    return u && !(u.protocol === 'file:' && u.hostname) ? u.href : null;
+  }
   return fromBareHost(text.replace(/^\/\//, ''));
 }
 
@@ -97,7 +100,8 @@ function resolveLink(text) {
 }
 
 function isWebUrl(url) {
-  return typeof url === 'string' && WEB_PROTOCOLS.has(tryUrl(url)?.protocol);
+  const u = typeof url === 'string' ? tryUrl(url) : null;
+  return Boolean(u) && WEB_PROTOCOLS.has(u.protocol) && !(u.protocol === 'file:' && u.hostname);
 }
 
 module.exports = { resolveInput, resolveLink, isWebUrl, SEARCH_ENGINES };

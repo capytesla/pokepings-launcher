@@ -58,3 +58,25 @@ net.Socket.prototype.connect = function (...args) {
   if (!options?.path && host && !/^(localhost|127\.|::1|\[::1\])/.test(host)) record('socket', `${host}:${options.port ?? args[0]}`);
   return connect.apply(this, args);
 };
+
+// POKEPINGS_E2E_DISPLAY="x,y" runs the whole suite on the monitor containing that point, so test windows stay off
+// the monitor the person at the PC is using. The app then treats that monitor as the main one.
+const testPoint = process.env.POKEPINGS_E2E_DISPLAY;
+if (testPoint) {
+  const [x, y] = testPoint.split(',').map(Number);
+  app.whenReady().then(() => {
+    const { screen, BrowserWindow } = require('electron');
+    const target = () => screen.getDisplayNearestPoint({ x, y });
+    const realPrimary = screen.getPrimaryDisplay.bind(screen);
+    screen.getPrimaryDisplay = () => target() ?? realPrimary();
+    const moveOnto = (win) => {
+      const area = target().workArea;
+      const b = win.getBounds();
+      const width = Math.min(b.width, area.width);
+      const height = Math.min(b.height, area.height);
+      win.setBounds({ x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height });
+    };
+    app.on('browser-window-created', (_e, win) => moveOnto(win));
+    for (const win of BrowserWindow.getAllWindows()) moveOnto(win);
+  });
+}

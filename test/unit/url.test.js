@@ -36,7 +36,6 @@ const addresses = {
   'C:\\page.html': 'file:///C:/page.html',
   'c:/My Files/a#1 50%.html': 'file:///c:/My%20Files/a%231%2050%25.html',
   '"C:\\My Files\\page.html"': 'file:///C:/My%20Files/page.html',
-  '\\\\server\\share\\page.html': 'file://server/share/page.html',
   'file:///C:/page.html': 'file:///C:/page.html',
   'münchen.de': 'https://xn--mnchen-3ya.de/',
   'poké-pings.com/é': 'https://xn--pok-pings-d4a.com/%C3%A9',
@@ -94,5 +93,13 @@ test('isWebUrl', () => {
   for (const yes of ['http://a.com', 'https://a.com/x', 'file:///C:/x.html']) assert.equal(isWebUrl(yes), true);
   for (const no of ['a.com', 'localhost:3000', 'javascript:alert(1)', 'data:text/html,x', 'about:blank', 'pokepings://newtab/', 'https://', '', null, undefined, {}]) {
     assert.equal(isWebUrl(no), false, String(no));
+  }
+});
+
+test('network shares are never opened, because Windows would send them its sign-in', () => {
+  for (const text of ['\\\\server\\share\\page.html', 'file://attacker.example/share/x.html', 'file:///C:/x.html'.replace('///C:', '//evil')]) {
+    assert.throws(() => resolveLink(text), text);
+    assert.doesNotMatch(resolveInput(text, 'duckduckgo').url, /^file:/, text);
+    assert.equal(isWebUrl(`file://evil/share/${encodeURIComponent(text)}`), false);
   }
 });

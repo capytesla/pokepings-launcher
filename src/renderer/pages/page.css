@@ -8,10 +8,10 @@ main { width: 100%; max-width: 620px; }
 
 button {
   height: 44px; padding: 0 20px; border: 0; border-radius: var(--r-m);
-  background: var(--surface-3); color: var(--text); font: 600 15px/1 var(--font); cursor: pointer;
+  background: var(--surface-3); color: var(--text); font: 500 15px/1 var(--font); cursor: pointer;
   transition: background-color .12s var(--ease);
 }
-button:hover { background: #2f2947; }
+button:hover { background: var(--surface-4); }
 
 /* New tab */
 .brand { display: flex; align-items: center; gap: var(--s4); margin-left: -6px; font: 500 40px/1 'Outfit', var(--font); letter-spacing: -.01em; }
@@ -35,7 +35,7 @@ li a {
 li a:hover { background: var(--surface-2); }
 li a:focus-visible { outline-offset: -2px; }
 .label, .where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.label { flex: 0 1 auto; max-width: 65%; font-weight: 600; }
+.label { flex: 0 1 auto; max-width: 65%; font-weight: 500; }
 .where { flex: 1 1 0; min-width: 0; text-align: right; color: var(--muted); font-size: 14px; }
 #empty { margin-top: var(--s4); color: var(--muted); }
 

@@ -100,6 +100,22 @@ async function clearProfileData(ids) {
   }
 }
 
+// Chromium writes cookies to disk only about every 30 s, so a hard kill (End Task, a power cut)
+// would bring the windows back signed out. Write them shortly after every change instead.
+const cookieSessions = new WeakSet();
+function keepCookiesOnDisk(ses) {
+  if (cookieSessions.has(ses)) return;
+  cookieSessions.add(ses);
+  let timer = null;
+  ses.cookies.on('changed', () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      ses.cookies.flushStore().catch(() => {});
+    }, 500);
+  });
+}
+
 function start() {
   app.setAppUserModelId('com.pokepings.launcher');
   store = new Store(app.getPath('userData'));
@@ -108,6 +124,7 @@ function start() {
     store,
     prepareSession(ses) {
       security.prepareSession(ses, { getWindow: () => BrowserWindow.getFocusedWindow() ?? undefined });
+      keepCookiesOnDisk(ses);
       internalPages.handle(ses, { getLinks: () => store.links, getSearch: () => store.settings.search });
     },
     onOpenLauncher: showLauncher,

@@ -134,6 +134,8 @@ scenario('closing the launcher leaves browsers open; closing the last one ends t
   assert.equal((await app.browsers()).length, 2);
   await close([list[0].id]);
   await until('one browser', () => app.browsers(), (l) => l.length === 1);
+  // At a person's pace: closes a few ms apart are how Windows ends a task, and are offered for restore on purpose.
+  await sleep(600);
   close([list[1].id]).catch(() => {});
   await app.exited();
   app = await start();
