@@ -12,7 +12,7 @@ PokePings Launcher is unofficial. It is not affiliated with or endorsed by Ninte
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/OWNER_PLACEHOLDER/pokepings-launcher/releases/latest). There are two files. Pick one.
+Get the latest version from the [Releases page](https://github.com/crampas19/pokepings-launcher/releases/latest). There are two files. Pick one.
 
 | File | What it is |
 | --- | --- |
@@ -111,7 +111,7 @@ Follow the rules of the sites you use, such as limits on accounts or sessions pe
 You need Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org/) 22 or newer and Git.
 
 ```powershell
-git clone https://github.com/OWNER_PLACEHOLDER/pokepings-launcher.git
+git clone https://github.com/crampas19/pokepings-launcher.git
 cd pokepings-launcher
 npm ci
 npm start
@@ -120,15 +120,14 @@ npm start
 To make the installer and the portable file, then their checksums:
 
 ```powershell
-npx electron-builder --win
-node scripts/checksums.mjs
+npm run dist
 ```
 
 The results are in `dist`. To run the tests, see [CONTRIBUTING.md](CONTRIBUTING.md). The design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Help and reporting problems
 
-- A bug or an idea: [open an issue](https://github.com/OWNER_PLACEHOLDER/pokepings-launcher/issues).
+- A bug or an idea: [open an issue](https://github.com/crampas19/pokepings-launcher/issues).
 - A security problem: please report it privately. See [SECURITY.md](SECURITY.md).
 
 ## Licence

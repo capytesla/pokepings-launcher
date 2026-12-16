@@ -4,7 +4,7 @@ Changes that matter to people using the app, newest first. Versions follow [Sema
 
 Every release notes the Electron version it was built with, because that decides which Chromium security fixes it has.
 
-## 1.0.0 - not released yet
+## 1.0.0 - 2026-12-16
 
 First public release.
 
