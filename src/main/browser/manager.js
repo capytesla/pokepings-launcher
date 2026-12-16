@@ -4,17 +4,27 @@ const { Menu, screen, session } = require('electron');
 const { BrowserWindowView, isAllowedUrl } = require('./window');
 
 const CHANGE_INTERVAL_MS = 100;
+// Names the window of the Tabs layout. Its tabs carry the real profiles.
+const SHARED_WINDOW = { id: 'tabs', name: 'PokePings Launcher', color: null };
+const SHARED = Symbol('shared window');
 
-/** All open browsers, at most one window per profile. */
+/**
+ * All open browsers. A profile is either in a window of its own or a tab of the one shared window (the "Tabs"
+ * layout), never both. Everything outside goes by profile id and does not need to know which.
+ */
 class BrowserManager extends EventEmitter {
   constructor({ store, prepareSession, onOpenLauncher }) {
     super();
     this.store = store;
     this.prepareSession = prepareSession;
     this.onOpenLauncher = onOpenLauncher;
-    this.windows = new Map();       // profileId -> window, in the order they were opened
-    this.stacking = [];             // profileIds, the most recently focused last
-    this.opening = new Map();       // profileId -> promise of create()
+    this.windows = new Map();       // profileId -> window of its own, in the order they were opened
+    this.shared = null;             // the window of the Tabs layout
+    this.sharedOpening = null;      // promise while it is being made
+    this.tabbed = new Set();        // profiles in the shared window, in the order they arrived
+    this.sharedWindows = 0;         // counts shared windows, so their closes can be told apart
+    this.stacking = [];             // profileIds or SHARED, the most recently focused last
+    this.opening = new Map();       // profileId -> promise of opening it
     this.sessions = new Map();      // profileId -> promise of a prepared session; preparing twice would throw
     this.dirty = new Set();
     this.changeTimer = null;
@@ -22,7 +32,8 @@ class BrowserManager extends EventEmitter {
     Menu.setApplicationMenu(null);
   }
 
-  async open({ profile, tabs = [], activeTab = 0, bounds, maximized = false }) {
+  /** `tabbed`: open it as a tab of the shared window instead of a window of its own. */
+  async open({ profile, tabs = [], activeTab = 0, bounds, maximized = false, tabbed = false }) {
     const { id } = profile;
     while (this.opening.has(id)) await this.opening.get(id).catch(() => {});
     const existing = this.windows.get(id);
@@ -32,7 +43,15 @@ class BrowserManager extends EventEmitter {
       existing.focus();
       return;
     }
-    const opening = this.create({ profile, tabs, activeTab, bounds, maximized }).finally(() => this.opening.delete(id));
+    if (this.tabbed.has(id)) {
+      const ses = await this.sessionFor(profile);
+      const added = tabs.map((url) => this.shared.newTab(url, { select: false, profile, session: ses }));
+      if (added.length) this.shared.selectTab(added[activeTab] ?? added[0]);
+      this.shared.focusProfile(id);
+      return;
+    }
+    const opening = (tabbed ? this.addToShared({ profile, tabs, activeTab, bounds, maximized }) : this.create({ profile, tabs, activeTab, bounds, maximized }))
+      .finally(() => this.opening.delete(id));
     this.opening.set(id, opening);
     await opening;
   }
@@ -59,13 +78,70 @@ class BrowserManager extends EventEmitter {
     try { await view.open(tabs, activeTab); } catch (e) { view.close(); throw e; }
   }
 
+  /** A profile's tabs go into the shared window, which is made for the first one. */
+  async addToShared({ profile, tabs, activeTab, bounds, maximized }) {
+    const ses = await this.sessionFor(profile);
+    while (this.sharedOpening) await this.sharedOpening.catch(() => {});
+    const urls = tabs.length ? tabs : [undefined];
+    if (this.shared) {
+      const added = urls.map((url) => this.shared.newTab(url, { select: false, profile, session: ses }));
+      this.shared.selectTab(added[activeTab] ?? added[0]);
+      this.syncShared();
+      return;
+    }
+    this.sharedOpening = this.createShared({ profile, session: ses, tabs, activeTab, bounds, maximized })
+      .finally(() => { this.sharedOpening = null; });
+    await this.sharedOpening;
+  }
+
+  async createShared({ profile, session: ses, tabs, activeTab, bounds, maximized }) {
+    const view = new BrowserWindowView({
+      profile: SHARED_WINDOW, session: ses, store: this.store, bounds: bounds ?? this.defaultBounds(), maximized,
+      onOpenLauncher: this.onOpenLauncher, mixed: true,
+    });
+    const group = `shared-${++this.sharedWindows}`;
+    this.shared = view;
+    this.stacking.push(SHARED);
+    view.on('changed', () => this.syncShared());
+    view.on('focused', () => {
+      this.stacking = [...this.stacking.filter((other) => other !== SHARED), SHARED];
+      for (const id of this.tabbed) this.changed(id);
+    });
+    view.on('closed', () => {
+      if (this.shared === view) this.shared = null;
+      this.stacking = this.stacking.filter((other) => other !== SHARED);
+      const gone = [...this.tabbed];
+      this.tabbed.clear();
+      for (const id of gone) {
+        this.dirty.delete(id);
+        this.emit('closed', id, { group });
+      }
+    });
+    try { await view.open(tabs, activeTab, { profile, session: ses }); } catch (e) { view.close(); throw e; }
+    this.syncShared();
+  }
+
+  /** Works out which profiles the shared window holds now: one whose last tab closed is closed. */
+  syncShared() {
+    const view = this.shared;
+    if (!view || view.closed) return;
+    const now = view.profileIds();
+    for (const id of now) this.tabbed.add(id);
+    for (const id of [...this.tabbed]) {
+      if (now.includes(id)) { this.changed(id); continue; }
+      this.tabbed.delete(id);
+      this.dirty.delete(id);
+      this.emit('closed', id);
+    }
+  }
+
   sessionFor(profile) {
     const { id } = profile;
     if (!this.sessions.has(id)) {
       const prepare = async () => {
         const ses = session.fromPartition(`persist:pp-${id}`);
         await this.prepareSession?.(ses, profile);
-        ses.on('will-download', (_e, _item, wc) => this.windows.get(id)?.onDownload(wc));
+        ses.on('will-download', (_e, _item, wc) => (this.windows.get(id) ?? this.shared)?.onDownload(wc));
         return ses;
       };
       this.sessions.set(id, prepare().catch((e) => { this.sessions.delete(id); throw e; }));
@@ -92,50 +168,80 @@ class BrowserManager extends EventEmitter {
       this.changeTimer = null;
       const ids = [...this.dirty];
       this.dirty.clear();
-      for (const each of ids) if (this.windows.has(each)) this.emit('changed', each);
+      for (const each of ids) if (this.isOpen(each)) this.emit('changed', each);
     }, CHANGE_INTERVAL_MS);
   }
 
-  isOpen(id) { return this.windows.has(id); }
-  openIds() { return [...this.windows.keys()]; }
-  status(id) { return this.windows.get(id)?.status() ?? null; }
-  focus(id) { this.windows.get(id)?.focus(); }
-  close(id) { this.windows.get(id)?.close(); }
-  place(id, bounds) { this.windows.get(id)?.place(bounds); }
-  updateProfile(profile) { this.windows.get(profile.id)?.updateProfile(profile); }
+  /** The tab of a profile in the shared window that commands act on. */
+  sharedPage(id) { return this.tabbed.has(id) ? this.shared?.activeOf(id) ?? null : null; }
+
+  isOpen(id) { return this.windows.has(id) || this.tabbed.has(id); }
+  openIds() { return [...this.windows.keys(), ...this.tabbed]; }
+  status(id) { return this.windows.get(id)?.status() ?? (this.tabbed.has(id) ? this.shared.status(id) : null); }
+
+  focus(id) {
+    if (this.windows.has(id)) this.windows.get(id).focus();
+    else if (this.tabbed.has(id)) this.shared.focusProfile(id);
+  }
+
+  close(id) {
+    if (this.windows.has(id)) this.windows.get(id).close();
+    else if (this.tabbed.has(id)) this.shared.closeProfile(id);
+  }
+
+  // Every profile in the shared window asks for a place; they all get the one window, so the last one wins.
+  place(id, bounds) {
+    if (this.windows.has(id)) this.windows.get(id).place(bounds);
+    else if (this.tabbed.has(id)) this.shared.place(bounds);
+  }
+
+  updateProfile(profile) {
+    if (this.windows.has(profile.id)) this.windows.get(profile.id).updateProfile(profile);
+    else if (this.tabbed.has(profile.id)) this.shared.updateProfile(profile);
+  }
 
   reload(id) {
     const view = this.windows.get(id);
-    view?.reload(view.active, { quiet: true });
+    if (view) view.reload(view.active, { quiet: true });
+    else if (this.sharedPage(id)) this.shared.reload(this.sharedPage(id), { quiet: true });
   }
 
   navigate(id, url) {
     if (!isAllowedUrl(url)) throw new Error('That link cannot be opened.');
     const view = this.windows.get(id);
     if (view?.active) view.loadQuietly(view.active, url);
+    else if (this.sharedPage(id)) this.shared.loadQuietly(this.sharedPage(id), url);
   }
 
   reloadAll() { for (const id of this.openIds()) this.reload(id); }
   navigateAll(url) { for (const id of this.openIds()) this.navigate(id, url); }
 
+  viewOf(entry) { return entry === SHARED ? this.shared : this.windows.get(entry); }
+
   /** Brings every browser to the front in its current stacking order, activating only the top one. */
   focusAll() {
-    const ids = [...this.stacking];
-    for (const id of ids) this.windows.get(id)?.raise();
-    this.focus(ids.at(-1));
+    const entries = [...this.stacking];
+    for (const entry of entries) this.viewOf(entry)?.raise();
+    this.viewOf(entries.at(-1))?.focus();
   }
 
   async closeAll() {
-    await Promise.all([...this.windows.values()].map((view) => new Promise((resolve) => {
+    const views = [...this.windows.values(), ...(this.shared ? [this.shared] : [])];
+    await Promise.all(views.map((view) => new Promise((resolve) => {
       view.once('closed', resolve);
       view.close();
     })));
   }
 
-  snapshot() { return this.stacking.map((id) => this.windows.get(id).snapshot()); }
+  snapshot() {
+    return this.stacking.flatMap((entry) => (entry === SHARED
+      ? (this.shared ? [...this.tabbed].map((id) => this.shared.snapshot(id)) : [])
+      : [this.windows.get(entry).snapshot()]));
+  }
 
   /** The window whose UI view this is. */
   commandFor(webContents) {
+    if (this.shared?.ui === webContents) return this.shared;
     return [...this.windows.values()].find((view) => view.ui === webContents) ?? null;
   }
 }

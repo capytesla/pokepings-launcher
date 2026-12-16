@@ -64,6 +64,16 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 
 .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 10px; border-radius: inherit; text-align: left; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+/* Tabs layout: each tab is a browser of its own, marked with its profile's colour and name. */
+.who {
+  flex: 0 1 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; font-weight: 600; line-height: 18px; color: var(--tab-profile, var(--muted));
+}
+.mixed .tab::after {
+  content: ''; position: absolute; left: 6px; right: 6px; top: 0; height: 2px; border-radius: 0 0 2px 2px;
+  background: var(--tab-profile, transparent);
+}
+@container (max-width: 96px) { .who { display: none; } }
 .mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
 .mark > * { grid-area: 1 / 1; }
 .mark img { object-fit: contain; border-radius: 3px; }

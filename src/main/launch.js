@@ -42,7 +42,8 @@ class LaunchController extends EventEmitter {
 
     const profiles = this.store.ensureRunnable(settings.count);
     const slot = this._slots(settings.layout, settings.displayId, profiles.length);
-    const items = profiles.map((profile, i) => ({ type: 'launch', profileId: profile.id, url: settings.url, slot: slot(i) }));
+    const tabbed = settings.layout === 'tabs';
+    const items = profiles.map((profile, i) => ({ type: 'launch', profileId: profile.id, url: settings.url, slot: slot(i), tabbed }));
     // Browsers that are already there need no waiting between them.
     const open = new Set(this.manager.openIds());
     items.sort((a, b) => open.has(b.profileId) - open.has(a.profileId));
@@ -55,6 +56,7 @@ class LaunchController extends EventEmitter {
     const windows = [...new Map((snapshot ?? []).map((w) => [w.profileId, w])).values()].filter((w) => known.has(w.profileId));
     const items = windows.map((w, i) => ({
       type: 'restore', profileId: w.profileId, tabs: w.tabs ?? [], activeTab: w.activeTab ?? 0, slot: () => this._savedPlace(windows, i),
+      tabbed: w.tabbed === true,
     }));
     if (this._accepting()) {
       this._run.queue.push(...items);
@@ -106,9 +108,10 @@ class LaunchController extends EventEmitter {
     }
     const { url, layout: kind, displayId } = this.store.settings;
     // A grid slot would cover a browser that is already there, so a single one is stepped instead.
-    const position = kind === 'stack' ? 0 : this.manager.openIds().length;
-    const slot = this._slots(kind === 'stack' ? 'stack' : 'cascade', displayId, position + 1)(position);
-    await this._open({ type: 'launch', profileId, url, slot });
+    const full = kind === 'stack' || kind === 'tabs';
+    const position = full ? 0 : this.manager.openIds().length;
+    const slot = this._slots(full ? 'stack' : 'cascade', displayId, position + 1)(position);
+    await this._open({ type: 'launch', profileId, url, slot, tabbed: kind === 'tabs' });
     this._touch([profileId]);
   }
 
@@ -240,7 +243,7 @@ class LaunchController extends EventEmitter {
       const missing = item.tabs.filter((url) => !current.includes(url));
       if (missing.length) {
         const { maximized, ...bounds } = item.slot();
-        await this.manager.open({ profile: this._profile(id), tabs: missing, activeTab: 0, bounds, maximized });
+        await this.manager.open({ profile: this._profile(id), tabs: missing, activeTab: 0, bounds, maximized, tabbed: item.tabbed });
       }
     }
     this.manager.place(id, item.slot());
@@ -263,7 +266,7 @@ class LaunchController extends EventEmitter {
     const { maximized, ...bounds } = slot();
     const tabs = item.tabs?.length ? item.tabs : [this._linkFor(item)];
     const opened = Promise.resolve(this.manager.open({
-      profile: this._profile(id), tabs, activeTab: item.activeTab ?? 0, bounds, maximized,
+      profile: this._profile(id), tabs, activeTab: item.activeTab ?? 0, bounds, maximized, tabbed: item.tabbed,
     })).then(() => {
       if (!this.manager.isOpen(id)) return;
       if (!this._profile(id)) this.manager.close(id);

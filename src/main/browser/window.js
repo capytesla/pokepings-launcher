@@ -219,10 +219,15 @@ let nextTabId = 1;
  * Emits 'changed', 'focused' and 'closed'.
  */
 class BrowserWindowView extends EventEmitter {
-  constructor({ profile, session, store, bounds, maximized, onOpenLauncher }) {
+  /**
+   * `mixed`: a window of tabs that each belong to their own profile (the "Tabs" layout). Then `profile` only names the
+   * window, and every tab carries the profile and session it was opened with.
+   */
+  constructor({ profile, session, store, bounds, maximized, onOpenLauncher, mixed = false }) {
     super();
     this.profile = profile;
     this.session = session;
+    this.mixed = mixed;
     this.store = store;
     this.onOpenLauncher = onOpenLauncher;
     this.startMaximized = Boolean(maximized);
@@ -231,6 +236,7 @@ class BrowserWindowView extends EventEmitter {
     this.active = null;
     this.popups = new Set();
     this.closedTabs = [];
+    this.lastSelected = new Map();    // profileId -> its tab selected last, in a mixed window
     this.recentOpens = [];
     this.fullscreenTab = null;         // tab whose page is in HTML fullscreen
     this.htmlMadeFullscreen = false;   // the window went fullscreen because of it, so it goes back with it
@@ -307,7 +313,7 @@ class BrowserWindowView extends EventEmitter {
   }
 
   /** Loads the UI and the first tabs, then shows the window without taking the focus. */
-  async open(urls, activeTab) {
+  async open(urls, activeTab, owner = {}) {
     const uiReady = new Promise((resolve) => {
       this.ui.once('did-finish-load', resolve);
       this.ui.once('did-fail-load', resolve);
@@ -315,7 +321,7 @@ class BrowserWindowView extends EventEmitter {
       setTimeout(resolve, 4000).unref();
     });
     this.ui.loadFile(UI_FILE).catch((e) => { if (!this.closed) console.error('Browser UI failed to load:', e.message); });
-    for (const url of urls.length ? urls : [NEW_TAB]) this.addTab({ url: isAllowedUrl(url) ? url : NEW_TAB, select: false });
+    for (const url of urls.length ? urls : [NEW_TAB]) this.addTab({ url: isAllowedUrl(url) ? url : NEW_TAB, select: false, ...owner });
     this.selectTab(this.tabs[activeTab] ?? this.tabs[0]);
     await uiReady;
     if (this.closed) throw new Error('This browser was closed while it was opening.');
@@ -446,7 +452,7 @@ class BrowserWindowView extends EventEmitter {
     this.stateTimer ??= setTimeout(() => {
       this.stateTimer = null;
       if (this.closed) return;
-      const title = `${(this.active && this.titleOf(this.active)) || 'New tab'} - ${this.profile.name}`;
+      const title = `${(this.active && this.titleOf(this.active)) || 'New tab'} - ${this.profileOf(this.active).name}`;
       if (title !== this.win.getTitle()) this.win.setTitle(title);
       this.sendToUi('browser:state', this.getState());
     }, 16);
@@ -480,15 +486,22 @@ class BrowserWindowView extends EventEmitter {
     return isInternal(url) ? 'New tab' : parseUrl(url)?.host || url;
   }
 
+  /** The profile a page belongs to. Popups and tabs carry theirs; in a window of one profile it is the window's. */
+  profileOf(page) { return page?.profile ?? this.profile; }
+  sessionOf(page) { return page?.session ?? this.session; }
+
   getState() {
     const { active } = this;
+    const shown = (profile) => ({ id: profile.id, name: profile.name, color: profile.color });
     const history = active && alive(active.wc) ? active.wc.navigationHistory : null;
     const open = !this.closed && !this.win.isDestroyed();
     return {
-      profile: { id: this.profile.id, name: this.profile.name, color: this.profile.color },
+      profile: shown(this.profileOf(active)),
+      mixed: this.mixed,
       tabs: this.tabs.filter((t) => alive(t.wc)).map((t) => ({
         id: t.id, title: this.titleOf(t), url: this.displayUrlOf(t), favicon: t.favicon,
         loading: t.wc.isLoading(), audible: t.wc.isCurrentlyAudible(), muted: t.wc.isAudioMuted(),
+        ...(this.mixed && { profile: shown(this.profileOf(t)) }),
       })),
       activeId: active?.id ?? null,
       canGoBack: Boolean(history?.canGoBack()),
@@ -500,43 +513,85 @@ class BrowserWindowView extends EventEmitter {
     };
   }
 
-  status() {
-    const { active } = this;
+  /** In a mixed window, the tabs of one profile; else all of them. */
+  tabsOf(profileId) {
+    return this.mixed ? this.tabs.filter((t) => this.profileOf(t).id === profileId) : this.tabs;
+  }
+
+  /** The tab of a profile that its tile and its commands act on: the selected one if it is theirs, else their last. */
+  activeOf(profileId) {
+    const own = this.tabsOf(profileId);
+    if (own.includes(this.active)) return this.active;
+    const last = this.lastSelected.get(profileId);
+    return own.includes(last) ? last : (own.at(-1) ?? null);
+  }
+
+  profileIds() {
+    return this.mixed ? [...new Set(this.tabs.map((t) => this.profileOf(t).id))] : [this.profile.id];
+  }
+
+  status(profileId = this.profile.id) {
+    const active = this.activeOf(profileId);
     return {
       status: active?.crashed ? 'crashed' : 'open',
       title: active ? this.titleOf(active) : '',
-      tabs: this.tabs.length,
+      tabs: this.tabsOf(profileId).length,
       loading: Boolean(active && alive(active.wc) && active.wc.isLoading()),
     };
   }
 
-  snapshot() {
+  snapshot(profileId = this.profile.id) {
+    const own = this.tabsOf(profileId);
     return {
-      profileId: this.profile.id,
-      tabs: this.tabs.map((t) => this.reopenableUrl(t)),
-      activeTab: Math.max(0, this.tabs.indexOf(this.active)),
+      profileId,
+      tabs: own.map((t) => this.reopenableUrl(t)),
+      activeTab: Math.max(0, own.indexOf(this.activeOf(profileId))),
       bounds: this.win.getNormalBounds(),
       maximized: this.win.isMaximized() || Boolean(this.maximizeOnFocus),
+      ...(this.mixed && { tabbed: true }),
     };
   }
 
   updateProfile(profile) {
     if (this.closed) return;
+    if (this.mixed) {
+      for (const t of this.tabs) if (t.profile?.id === profile.id) t.profile = profile;
+      for (const p of this.popups) if (p.profile?.id === profile.id) p.profile = profile;
+      this.changed();
+      return;
+    }
     if (profile.color !== this.profile.color && profileIcon(profile.color)) this.win.setIcon(profileIcon(profile.color));
     this.profile = profile;
     this.changed();
   }
 
+  /** Selects a profile's tab and brings the window up. */
+  focusProfile(profileId) {
+    const tab = this.activeOf(profileId);
+    if (tab && tab !== this.active) this.selectTab(tab);
+    this.focus();
+  }
+
+  /** Closes one profile's tabs. Its last tab takes the window with it, like any last tab. */
+  closeProfile(profileId) {
+    for (const t of [...this.tabsOf(profileId)]) if (!this.closed) this.removeTab(t);
+  }
+
   /* ---------- tabs ---------- */
 
   /** `adopt` is the web contents Chromium already made for window.open, which keeps window.opener working. */
-  addTab({ url, adopt, loadOptions, opener, select = true, index }) {
+  addTab({ url, adopt, loadOptions, opener, select = true, index, profile, session }) {
+    // A tab stays in the profile it came from: the page that opened it, else the tab it was made next to.
+    const from = opener ?? this.active;
+    profile ??= this.profileOf(from);
+    session ??= this.sessionOf(from);
     const view = new WebContentsView({
-      webPreferences: { ...PAGE_PREFERENCES, session: this.session }, ...(adopt && { webContents: adopt }),
+      webPreferences: { ...PAGE_PREFERENCES, session }, ...(adopt && { webContents: adopt }),
     });
     const tab = {
       id: nextTabId++, view, wc: view.webContents, target: url, openerId: opener?.id, openedByPage: Boolean(adopt),
       favicon: null, committed: false, crashed: false, navigation: 0,
+      ...(this.mixed && { profile, session }),
     };
     if (index === undefined) {
       index = this.tabs.length;
@@ -564,6 +619,7 @@ class BrowserWindowView extends EventEmitter {
   selectTab(tab) {
     if (!tab || this.closed) return;
     const previous = this.active;
+    if (this.mixed) this.lastSelected.set(this.profileOf(tab).id, tab);
     if (previous !== tab) {
       this.leaveHtmlFullscreen();
       this.closeFind();
@@ -605,7 +661,7 @@ class BrowserWindowView extends EventEmitter {
     if (index < 0) return;
     const url = this.reopenableUrl(tab);
     if (url !== NEW_TAB) {
-      this.closedTabs.push({ url, index });
+      this.closedTabs.push({ url, index, ...(this.mixed && { profile: tab.profile, session: tab.session }) });
       if (this.closedTabs.length > MAX_REOPEN) this.closedTabs.shift();
     }
     this.removeTab(tab);
@@ -618,6 +674,7 @@ class BrowserWindowView extends EventEmitter {
     if (this.tabs.length === 1) { this.close(); return; }
     if (this.active === tab) this.selectTab(this.tabs[index + 1] ?? this.tabs[index - 1]);
     this.tabs.splice(index, 1);
+    for (const [id, t] of this.lastSelected) if (t === tab) this.lastSelected.delete(id);
     this.quietly(() => {
       this.win.contentView.removeChildView(tab.view);
       if (alive(tab.wc)) tab.wc.close();
@@ -627,7 +684,7 @@ class BrowserWindowView extends EventEmitter {
 
   reopenTab() {
     const last = this.closedTabs.pop();
-    if (last) this.addTab({ url: last.url, index: Math.min(last.index, this.tabs.length) });
+    if (last) this.addTab({ url: last.url, index: Math.min(last.index, this.tabs.length), profile: last.profile, session: last.session });
   }
 
   tabById(id) { return id === undefined ? this.active : this.tabs.find((t) => t.id === id); }
@@ -703,7 +760,7 @@ class BrowserWindowView extends EventEmitter {
       if (url?.startsWith('data:')) {
         if (url.startsWith('data:image/') && url.length <= MAX_FAVICON_BYTES) favicon = url;
       } else if (url) {
-        const response = await this.session.fetch(url, { signal: AbortSignal.timeout(10_000) });
+        const response = await this.sessionOf(tab).fetch(url, { signal: AbortSignal.timeout(10_000) });
         const type = (response.headers.get('content-type') ?? '').split(';')[0].trim();
         if (response.ok && (!type || type.startsWith('image/') || type === 'application/octet-stream')) {
           const bytes = await readCapped(response, MAX_FAVICON_BYTES);
@@ -823,13 +880,13 @@ class BrowserWindowView extends EventEmitter {
       if (page.leaveQuietly) { event.preventDefault(); return; }
       const answer = dialog.showMessageBoxSync(page.win ?? this.win, {
         type: 'question', message: 'Leave this page?', detail: 'Changes you made may not be saved.',
-        buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1, noLink: true, title: this.profile.name,
+        buttons: ['Leave', 'Stay'], defaultId: 0, cancelId: 1, noLink: true, title: this.profileOf(page).name,
       });
       if (answer === 0) event.preventDefault();
     });
     on('before-input-event', (event, input) => this.onKey(event, input, page));
     on('context-menu', (_e, params) => this.popupMenu(this.pageMenu(page, params), page.win));
-    on('did-create-window', (win) => this.addPopup(win));
+    on('did-create-window', (win) => this.addPopup(win, page));
     wc.setWindowOpenHandler((details) => this.onWindowOpen(page, details));
   }
 
@@ -839,7 +896,7 @@ class BrowserWindowView extends EventEmitter {
     this.recentOpens = this.recentOpens.filter((t) => now - t < OPEN_WINDOW_MS);
     if (!page.isLive() || !isAllowedFromPage(target, page.wc.getURL()) || this.recentOpens.length >= MAX_OPENS) return { action: 'deny' };
     this.recentOpens.push(now);
-    const webPreferences = { ...PAGE_PREFERENCES, session: this.session };
+    const webPreferences = { ...PAGE_PREFERENCES, session: this.sessionOf(page) };
 
     if (disposition === 'new-window') {
       if (this.popups.size >= MAX_POPUPS) return { action: 'deny' };
@@ -847,7 +904,7 @@ class BrowserWindowView extends EventEmitter {
         action: 'allow',
         overrideBrowserWindowOptions: {
           parent: this.win, show: false, useContentSize: true, backgroundColor: '#ffffff', minWidth: 200, minHeight: 150,
-          title: this.profile.name,
+          title: this.profileOf(page).name,
           webPreferences,
         },
       };
@@ -872,8 +929,11 @@ class BrowserWindowView extends EventEmitter {
     };
   }
 
-  addPopup(win) {
-    const popup = { win, wc: win.webContents, target: win.webContents.getURL(), crashed: false, navigation: 0 };
+  addPopup(win, opener) {
+    const popup = {
+      win, wc: win.webContents, target: win.webContents.getURL(), crashed: false, navigation: 0,
+      ...(this.mixed && { profile: this.profileOf(opener), session: this.sessionOf(opener) }),
+    };
     const inFront = this.win.isFocused() || [...this.popups].some((p) => p.win.isFocused());
     this.popups.add(popup);
     win.removeMenu();
@@ -885,7 +945,7 @@ class BrowserWindowView extends EventEmitter {
       let origin = '';
       try { origin = popup.wc.mainFrame.origin; } catch { /* frame gone */ }
       const host = origin && origin !== 'null' ? parseUrl(origin)?.host : '';
-      win.setTitle([host || '(no address)', popup.wc.getTitle(), this.profile.name].filter(Boolean).join(' - '));
+      win.setTitle([host || '(no address)', popup.wc.getTitle(), this.profileOf(popup).name].filter(Boolean).join(' - '));
     };
     popup.wc.on('page-title-updated', (event) => { event.preventDefault(); retitle(); });
     popup.wc.on('did-navigate', retitle);
@@ -1090,7 +1150,7 @@ const COMMANDS = {
   // The rest is for our own shortcuts and menus.
   duplicateTab(w, { id }) {
     const tab = w.tabById(id);
-    if (tab) w.addTab({ url: w.reopenableUrl(tab), index: w.tabs.indexOf(tab) + 1 });
+    if (tab) w.addTab({ url: w.reopenableUrl(tab), index: w.tabs.indexOf(tab) + 1, profile: w.profileOf(tab), session: w.sessionOf(tab) });
   },
   reopenTab: (w) => w.reopenTab(),
   nextTab: (w) => w.stepTab(1),

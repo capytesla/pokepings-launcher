@@ -198,6 +198,31 @@ test('windows ended all together from outside are kept, with or without the quit
   }
 });
 
+test('closing the one window of the Tabs layout, then quitting, is a clean exit', (t) => {
+  const { run } = setup(t, { restoreOnStart: false });
+  const { manager, keeper } = run();
+  for (const id of ['p0', 'p1', 'p2']) manager.add(id);
+  // All its browsers close in the same moment, which would look like Windows ending the app if counted apart.
+  for (const id of ['p0', 'p1', 'p2']) {
+    manager.windows.delete(id);
+    manager.emit('closed', id, { group: 'shared-1' });
+  }
+  keeper.markClean();
+  assert.equal(run().keeper.previous, null);
+});
+
+test('the Tabs layout is remembered for a restore', (t) => {
+  const { run, tick } = setup(t);
+  const { manager } = run();
+  manager.add('p0');
+  manager.windows.get('p0').tabbed = true;
+  manager.add('p1');
+  tick(1500);
+  const restored = run().keeper.previous.windows;
+  assert.equal(restored.find((w) => w.profileId === 'p0').tabbed, true);
+  assert.equal(restored.find((w) => w.profileId === 'p1').tabbed, undefined);
+});
+
 test('closing the last windows by hand one after another is a clean exit', (t) => {
   const { run, tick } = setup(t, { restoreOnStart: false });
   const { manager, keeper } = run();

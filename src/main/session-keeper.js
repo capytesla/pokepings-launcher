@@ -27,6 +27,7 @@ class SessionKeeper {
     this._timer = null;
     this._restoring = false;
     this._meant = new Set(); // profiles that "Close all" is closing
+    this._group = new Map(); // profileId -> the window it closed with, until it is recorded
     this._quitting = false;
     this._started = false;
     this._beforeClosing = null; // the browsers open before the person started closing them, for "reopen on start"
@@ -52,7 +53,7 @@ class SessionKeeper {
     this._started = true;
     const { manager } = this;
     manager.on('changed', () => this._onChanged());
-    manager.on('closed', (id) => this._onClosed(id));
+    manager.on('closed', (id, info) => this._onClosed(id, info));
     // "Close all" is the one mass close that is meant. Any other may be Windows ending the app (see markClean).
     const closeAll = manager.closeAll.bind(manager);
     manager.closeAll = async (...args) => {
@@ -80,7 +81,10 @@ class SessionKeeper {
     this._timer = null;
     // Ending a task can ask every window to close instead of killing the process. That looks like the user closing
     // them all and quitting, except that nobody closes windows this fast.
-    const times = [...this._closed.values()].map(({ at }) => at);
+    // Profiles that shared one window (the Tabs layout) closed with it, so they count as one close.
+    const firstOf = new Map();
+    for (const { at, group } of this._closed.values()) if (!firstOf.has(group)) firstOf.set(group, at);
+    const times = [...firstOf.values()];
     const ended = times.length > 1 &&
       (Math.max(...times) - Math.min(...times)) / (times.length - 1) < MASS_CLOSE_SPACING_MS;
     if (!ended) this._closed.clear();
@@ -132,7 +136,8 @@ class SessionKeeper {
     else this._saveSoon(WRITE_DELAY_MS);
   }
 
-  _onClosed(id) {
+  _onClosed(id, { group } = {}) {
+    this._group.set(id, group ?? id);
     if (this._quitting) {
       this._watchQuit();
       return;
@@ -148,7 +153,9 @@ class SessionKeeper {
   _gone(id) {
     const window = this._windows.get(id);
     this._windows.delete(id);
-    if (!this._meant.delete(id) && window) this._closed.set(id, { window, at: Date.now() });
+    const group = this._group.get(id) ?? id;
+    this._group.delete(id);
+    if (!this._meant.delete(id) && window) this._closed.set(id, { window, at: Date.now(), group });
   }
 
   // Not restarted by later changes, or a long launch would never be written.
@@ -276,6 +283,7 @@ function cleanWindows(list) {
       activeTab: Math.max(0, Math.min(before, kept.length - 1)),
       bounds: [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? { x, y, width, height } : null,
       maximized: w.maximized === true,
+      ...(w.tabbed === true && { tabbed: true }),
     });
   }
   return [...windows.values()];

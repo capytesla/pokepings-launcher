@@ -4,6 +4,10 @@ Changes that matter to people using the app, newest first. Versions follow [Sema
 
 Every release notes the Electron version it was built with, because that decides which Chromium security fixes it has.
 
+## Unreleased
+
+- New **Tabs** layout: all your browsers in one window, one tab each. Every tab keeps its own cookies and logins, shows which browser it is in that browser's colour, and comes back as a tab after a crash. A new tab opens in the same browser as the tab you opened it from.
+
 ## 1.0.0 - 2026-12-16
 
 First public release.

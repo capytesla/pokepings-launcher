@@ -15,7 +15,7 @@ const DAMAGED_COPIES = 3;
 
 // Yellow (#ffc629) is reserved for the launch action, so it is not here.
 const PROFILE_COLORS = Object.freeze(['#38bdf8', '#ff7ac6', '#a3e635', '#b57bff', '#ff8f3f', '#2dd4a7', '#ff5a5f', '#5b7cfa']);
-const LAYOUTS = ['stack', 'grid', 'cascade'];
+const LAYOUTS = ['stack', 'grid', 'cascade', 'tabs'];
 const DEFAULTS = Object.freeze({
   url: 'https://poke-pings.com', count: 5, layout: 'stack', displayId: null, delayMs: 300,
   restoreOnStart: false, confirmCloseAll: true, search: 'duckduckgo',
@@ -55,7 +55,7 @@ const checkCount = wholeNumber(1, MAX_PROFILES, `Choose between 1 and ${MAX_PROF
 const SETTING_RULES = {
   url: cleanLink,
   count: checkCount,
-  layout: oneOf(LAYOUTS, 'Choose stack, grid or cascade.'),
+  layout: oneOf(LAYOUTS, 'Choose stack, grid, cascade or tabs.'),
   displayId: (v) => (v === null ? null : wholeNumber(-Infinity, Infinity, 'That monitor is not available.')(v)),
   delayMs: wholeNumber(0, 5000, 'The delay must be between 0 and 5000 milliseconds.'),
   restoreOnStart: yesNo,

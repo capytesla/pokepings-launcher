@@ -70,7 +70,7 @@ If they differ, do not run the file. Download it again from the Releases page.
 1. Open PokePings Launcher.
 2. Type or paste the link you want to open.
 3. Choose how many browsers you want, from 1 to 100.
-4. Choose how to place the windows: stacked on top of each other, in a grid, or in a cascade. If you have more than one monitor, choose which one.
+4. Choose how to place the browsers: stacked on top of each other, in a grid, in a cascade, or as **Tabs**. Tabs puts them all in one window, one tab each. Every tab is still a browser of its own, with its own logins, and shows its browser's name and colour. If you have more than one monitor, choose which one.
 5. Launch.
 
 Each browser is its own separate browser. Sign in to a site in one and the others are not signed in. The app remembers each browser, so the next time you launch, each one is still signed in where you left it.

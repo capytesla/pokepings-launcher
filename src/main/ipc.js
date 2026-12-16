@@ -43,7 +43,7 @@ function oneOf(value, values) {
   if (typeof value !== 'string' || !values.includes(value)) refuse();
   return value;
 }
-const layoutKind = (value) => oneOf(value, ['stack', 'grid', 'cascade']);
+const layoutKind = (value) => oneOf(value, ['stack', 'grid', 'cascade', 'tabs']);
 const display = (value) => (value === null ? null : whole(value, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
 const flag = (value) => (typeof value === 'boolean' ? value : refuse());
 

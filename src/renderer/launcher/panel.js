@@ -239,6 +239,7 @@
     stack: (n, area) => [{ x: 0, y: 0, ...area }],
     grid: gridPlan,
     cascade: cascadePlan,
+    tabs: (n, area) => [{ x: 0, y: 0, ...area }],
   };
 
   let plansSeen = '';
@@ -256,7 +257,15 @@
       attr(svg, 'viewBox', `-2 -2 104 ${high + 4}`);
       const windows = PLANS[radio.value](draft.count, area);
       const parts = [PP.svg('rect', { class: 'plan-screen', x: -1, y: -1, width: 102, height: high + 2, rx: 4 })];
-      if (radio.value === 'stack' && draft.count > 1) {
+      if (radio.value === 'tabs') {
+        // One window; its tab row holds a browser per tab, so the picture shows the tabs, as many as fit.
+        parts.push(PP.svg('rect', { class: 'plan-window', x: 0, y: 0, width: 100, height: high, rx: 3 }));
+        const shown = Math.min(draft.count, 8);
+        const width = Math.min(22, 92 / shown);
+        for (let i = 0; i < shown; i++) {
+          parts.push(PP.svg('rect', { class: 'plan-under', x: (4 + i * width).toFixed(2), y: 4, width: (width - 2).toFixed(2), height: 7, rx: 1.5 }));
+        }
+      } else if (radio.value === 'stack' && draft.count > 1) {
         // All of them are full screen; the edges above hint at the ones underneath.
         parts.push(PP.svg('path', { class: 'plan-under', d: `M9 4.5h82M5 9h90` }));
         parts.push(PP.svg('rect', { class: 'plan-window', x: 0, y: 13, width: 100, height: high - 13, rx: 3 }));
@@ -272,7 +281,7 @@
     }
     plansSeen = signature;
     text($('all-arrange').lastElementChild, 'Arrange');
-    attr($('all-arrange'), 'title', `Arrange every open browser as a ${draft.layout}${state.displays.length > 1 && chosen ? ` on ${chosen.label}` : ''}`);
+    attr($('all-arrange'), 'title', `${draft.layout === 'tabs' ? 'Put every open browser full screen' : `Arrange every open browser as a ${draft.layout}`}${state.displays.length > 1 && chosen ? ` on ${chosen.label}` : ''}`);
   }
 
   /* ---- Monitor ---- */

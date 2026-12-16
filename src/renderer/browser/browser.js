@@ -34,7 +34,7 @@ let closedByKey = false;
 function createTab(id) {
   const root = $('tab').content.firstElementChild.cloneNode(true);
   const q = (s) => root.querySelector(s);
-  const view = { root, id, pick: q('.pick'), img: q('img'), letter: q('.letter'), name: q('.name'), sound: q('.sound'), data: null };
+  const view = { root, id, pick: q('.pick'), img: q('img'), letter: q('.letter'), name: q('.name'), who: q('.who'), sound: q('.sound'), data: null };
   view.img.addEventListener('error', () => { view.img.hidden = true; view.letter.hidden = false; });
   view.sound.addEventListener('click', () => run('toggleMute', { id }));
   q('.shut').addEventListener('click', () => { holdWidths(); run('closeTab', { id }); });
@@ -60,9 +60,15 @@ function updateTab(view, tab) {
   const title = tabTitle(tab);
   const note = tab.muted ? 'muted' : tab.audible ? 'playing sound' : '';
   if (view.name.textContent !== title) view.name.textContent = title;
-  view.pick.setAttribute('aria-label', [title, tab.loading && 'loading', note].filter(Boolean).join(', '));
+  // In the Tabs layout every tab is its own browser, so it says which one, in its colour.
+  const who = tab.profile?.name ?? '';
+  view.who.hidden = !who;
+  if (view.who.textContent !== who) view.who.textContent = who;
+  const color = /^#[0-9a-f]{6}$/i.test(tab.profile?.color ?? '') ? tab.profile.color : '';
+  if (view.root.style.getPropertyValue('--tab-profile') !== color) view.root.style.setProperty('--tab-profile', color);
+  view.pick.setAttribute('aria-label', [who, title, tab.loading && 'loading', note].filter(Boolean).join(', '));
   const parts = tidyAddress(addressOf(tab.url));
-  view.pick.title = [...new Set([title, parts && parts.sub + parts.domain, note])].filter(Boolean).join('\n');
+  view.pick.title = [...new Set([who && `Browser: ${who}`, title, parts && parts.sub + parts.domain, note])].filter(Boolean).join('\n');
 
   view.sound.hidden = !(tab.audible || tab.muted);
   view.sound.title = tab.muted ? 'Unmute tab' : 'Mute tab';
@@ -397,6 +403,7 @@ function render(next) {
   if (!next) return;
   state = next;
   document.body.classList.toggle('fullscreen', Boolean(state.fullscreen));
+  document.body.classList.toggle('mixed', Boolean(state.mixed));
   renderProfile(state.profile);
   renderTabs();
   renderAddress();
