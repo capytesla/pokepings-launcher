@@ -9,6 +9,7 @@ const METHODS = [
   'closeAll', 'reloadAll', 'navigateAll', 'focusAll', 'arrange',
   'restoreSession', 'dismissSession',
   'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
+  'checkUpdates', 'installUpdate', 'openDownloadPage',
 ];
 
 async function invoke(channel, args) {

@@ -6,7 +6,7 @@
 html, body { height: 100%; margin: 0; }
 body {
   display: grid;
-  grid-template-rows: var(--titlebar) auto minmax(0, 1fr);
+  grid-template-rows: var(--titlebar) auto auto minmax(0, 1fr);
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -74,7 +74,8 @@ h1:focus-visible { outline: none; }
 
 body > .titlebar { grid-row: 1; }
 body > .recover { grid-row: 2; }
-body > .layout { grid-row: 3; }
+body > .update { grid-row: 3; }
+body > .layout { grid-row: 4; }
 
 .titlebar {
   display: flex; align-items: center; gap: 12px;
@@ -373,6 +374,7 @@ h2.block-head { font-size: 12.5px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .hint { margin-top: 8px; color: var(--muted); font-size: 12.5px; line-height: 18px; }
 .hint.told { color: var(--text); }
+.hint strong { color: var(--text); font-weight: 600; }
 .about { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .about .hint, .about .error { flex-basis: 100%; margin-top: 2px; color: var(--dim); }
 .about .error { color: var(--danger); }

@@ -1,6 +1,6 @@
 # Privacy
 
-PokePings Launcher does not collect anything. It has no account, no telemetry, no crash reporting, no update check and no server. Nothing about you, your PC or what you open is sent to PokePings.
+PokePings Launcher does not collect anything. It has no account, no telemetry, no crash reporting and no server. Nothing about you, your PC or what you open is sent to PokePings.
 
 This page lists what the app stores on your PC, and what websites can see.
 
@@ -35,7 +35,7 @@ If you export your setup, the file contains your settings, your saved links, and
 
 ## What websites can see
 
-The app does not go online by itself. The websites you open do, and each one sees what it would see from any browser: your internet address, the page you asked for, and the cookies it has set in that browser.
+Apart from the update check below, the app does not go online by itself. The websites you open do, and each one sees what it would see from any browser: your internet address, the page you asked for, and the cookies it has set in that browser.
 
 Three things are worth knowing:
 
@@ -56,5 +56,13 @@ Each website has its own privacy policy for what it does with your visit.
 ## Changes
 
 If a later version stores or sends anything else, this page and [CHANGELOG.md](CHANGELOG.md) will say so.
+
+## Update check
+
+Unless you turn it off, the app checks for a new version 15 seconds after it starts and then every 4 hours. It asks GitHub, where the releases are published, for the small file that describes the latest release (`latest.yml`). If there is a newer version, the installed app downloads it from GitHub, checks that it matches that file, and installs it the next time the app restarts. The portable file only tells you a new version is out.
+
+GitHub sees what any download from GitHub shows: your internet address, that the request comes from PokePings Launcher, and the time. Nothing else is sent: no account, no ID, no list of browsers or websites. PokePings does not see these requests at all.
+
+To turn it off: **Settings**, then **Check for updates automatically**. **Check for updates** in Settings still works by hand.
 
 Questions: [open an issue](https://github.com/capytesla/pokepings-launcher/issues).

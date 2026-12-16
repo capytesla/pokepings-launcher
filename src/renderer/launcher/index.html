@@ -33,6 +33,7 @@
   <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5"/><path d="M8 2.75v10.5M2.25 8h11.5"/></symbol>
   <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2.5 14.25 13.25H1.75zM8 6.75v3M8 11.5v.01"/></symbol>
   <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77L2.75 5.75M2.75 2.5v3.25H6M8 5.25V8l2 1.25"/></symbol>
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v7.75M4.75 7 8 10.25 11.25 7M2.75 13.25h10.5"/></symbol>
   <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.75h3.75V6.5M13 3 7.75 8.25"/></symbol>
 </svg>
 
@@ -53,6 +54,14 @@
   <button type="button" class="btn light" id="recover-yes"></button>
   <button type="button" class="btn on-purple" id="recover-no">Dismiss</button>
   <p class="recover-error" id="recover-error" role="alert" hidden></p>
+</section>
+
+<section class="recover update" id="update" aria-label="Update" hidden>
+  <svg class="i" aria-hidden="true"><use href="#i-download"/></svg>
+  <p id="update-text" role="status"></p>
+  <button type="button" class="btn light" id="update-yes"></button>
+  <button type="button" class="btn on-purple" id="update-no">Later</button>
+  <p class="recover-error" id="update-error" role="alert" hidden></p>
 </section>
 
 <main class="layout">
@@ -136,11 +145,12 @@
       <fieldset class="block">
         <legend class="block-head">Layout</legend>
         <div class="layouts" id="layouts">
+          <label title="Recommended. One window, and every tab is a browser of its own, with its own logins"><input type="radio" name="layout" value="tabs" aria-describedby="tabs-hint"><svg class="plan" aria-hidden="true"></svg><span>Tabs</span></label>
           <label title="Every window full screen, one on top of the other"><input type="radio" name="layout" value="stack"><svg class="plan" aria-hidden="true"></svg><span>Stack</span></label>
           <label title="Side by side, filling the screen"><input type="radio" name="layout" value="grid"><svg class="plan" aria-hidden="true"></svg><span>Grid</span></label>
           <label title="Stepped, so every tab strip can be clicked"><input type="radio" name="layout" value="cascade"><svg class="plan" aria-hidden="true"></svg><span>Cascade</span></label>
-          <label title="One window. Every tab is a browser of its own, with its own logins"><input type="radio" name="layout" value="tabs"><svg class="plan" aria-hidden="true"></svg><span>Tabs</span></label>
         </div>
+        <p class="hint" id="tabs-hint"><strong>Tabs</strong> is recommended: one window instead of dozens, and every tab still keeps its own logins.</p>
       </fieldset>
 
       <div class="block" id="display-block" hidden>
@@ -161,6 +171,7 @@
       <div class="block switches">
         <label class="switch"><span>Reopen the last session when the app starts</span><input type="checkbox" role="switch" id="set-restore"></label>
         <label class="switch"><span>Ask before closing all browsers</span><input type="checkbox" role="switch" id="set-confirm"></label>
+        <label class="switch"><span>Check for updates automatically</span><input type="checkbox" role="switch" id="set-update"></label>
       </div>
       <div class="block">
         <div class="block-head"><label for="set-search">Address bar searches with</label></div>
@@ -186,6 +197,7 @@
         <button type="button" class="text-btn" id="open-site">Website<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></button>
         <button type="button" class="text-btn" id="open-source">Source code<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></button>
         <p class="error" id="about-error" role="alert" hidden></p>
+        <button type="button" class="text-btn" id="check-update">Check for updates</button>
         <p class="hint" id="version"></p>
       </div>
     </section>

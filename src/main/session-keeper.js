@@ -22,7 +22,11 @@ class SessionKeeper {
     this.store = store;
     this._windows = new Map(); // profileId -> window, as last seen
     this._closed = new Map(); // profileId -> { window, at }, closed moments ago
-    this._previous = leftBehind(readSession(file), store.settings.restoreOnStart);
+    const last = readSession(file);
+    // The last run restarted to install an update and asked for its browsers back.
+    this.reopenRequested = last?.reopen === true;
+    this._previous = leftBehind(last, store.settings.restoreOnStart || this.reopenRequested);
+    this._reopen = false;
     this._written = null;
     this._timer = null;
     this._restoring = false;
@@ -96,6 +100,9 @@ class SessionKeeper {
     if (!this._write(!ended)) this._write(!ended);
     this._watchQuit();
   }
+
+  /** For a restart into an update: the browsers open now are written to come back on the next start. */
+  reopenAfterRestart() { this._reopen = true; }
 
   discardPrevious() {
     this._previous = null;
@@ -195,7 +202,7 @@ class SessionKeeper {
 
   _write(clean) {
     const windows = [...this._windows.values(), ...[...this._closed.values()].map(({ window }) => window)];
-    const content = { version: 1, clean, windows, previous: this._previous };
+    const content = { version: 1, clean, windows, previous: this._previous, ...(clean && this._reopen && { reopen: true }) };
     const signature = JSON.stringify(content);
     if (signature === this._written) return true;
     try {
@@ -258,6 +265,7 @@ function readSession(file) {
     const waiting = cleanWindows(data.previous?.windows);
     return {
       clean: data.clean === true,
+      reopen: data.reopen === true,
       at,
       windows: cleanWindows(data.windows),
       previous: waiting.length ? { at: Number.isFinite(data.previous.at) ? data.previous.at : at, windows: waiting } : null,

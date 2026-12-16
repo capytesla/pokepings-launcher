@@ -46,10 +46,13 @@ scenario('launching from the launcher window: link, number, button', async ({ st
   await page.getByRole('textbox', { name: 'Link', exact: true }).fill(site.url('/page/ui'));
   await page.getByRole('spinbutton').first().fill('2');
   await page.getByRole('button', { name: /^(launch|open)\b/i }).first().click();
-  const list = await app.untilBrowsers(2);
-  assert.deepEqual(list.flatMap((b) => b.tabs.map((t) => t.url)), Array(2).fill(site.url('/page/ui')));
+  // Tabs is the default: one window, a browser per tab, each with its own storage.
+  const loaded = (list) => list.length === 1 && list[0].tabs.length === 2 && list[0].tabs.every((t) => !t.loading && t.url === site.url('/page/ui'));
+  await until('one window with 2 loaded tabs', () => app.browsers(), loaded, 25_000);
   await sleep(500);
-  assert.equal((await app.browsers()).length, 2);
+  const [window] = await app.browsers();
+  assert.equal((await app.browsers()).length, 1);
+  assert.equal(new Set(window.tabs.map((t) => t.storage)).size, 2, 'each tab is a browser of its own');
 });
 
 scenario('grid, stack and cascade on the real work area', async ({ start, site }) => {

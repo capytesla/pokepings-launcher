@@ -1,7 +1,7 @@
 {
   "name": "pokepings-launcher",
   "productName": "PokePings Launcher",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Open one link in as many separate browsers as you need. Chromium is built in.",
   "main": "src/main/index.js",
   "author": "PokePings",
@@ -28,5 +28,13 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/capytesla/pokepings-launcher.git"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   }
 }

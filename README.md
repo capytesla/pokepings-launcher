@@ -70,7 +70,7 @@ If they differ, do not run the file. Download it again from the Releases page.
 1. Open PokePings Launcher.
 2. Type or paste the link you want to open.
 3. Choose how many browsers you want, from 1 to 100.
-4. Choose how to place the browsers: stacked on top of each other, in a grid, in a cascade, or as **Tabs**. Tabs puts them all in one window, one tab each. Every tab is still a browser of its own, with its own logins, and shows its browser's name and colour. If you have more than one monitor, choose which one.
+4. Choose how to place the browsers. **Tabs** is the default and the one we recommend: all of them in one window, one tab each. Every tab is still a browser of its own, with its own logins, and shows its browser's name and colour, so you never have dozens of windows to manage. Stack, Grid and Cascade open a window per browser instead. If you have more than one monitor, choose which one.
 5. Launch.
 
 Each browser is its own separate browser. Sign in to a site in one and the others are not signed in. The app remembers each browser, so the next time you launch, each one is still signed in where you left it.
@@ -109,7 +109,9 @@ To delete your data:
 
 ## What "offline" means
 
-The app itself works without internet. It has no account, no telemetry, no update check and no online parts. It does not send anything about you or your PC to PokePings or to anyone else.
+The app itself works without internet. It has no account and no telemetry, and it does not send anything about you or your PC to PokePings or to anyone else.
+
+The only thing it does online by itself is check GitHub for a new version, about every 4 hours. Turn that off in **Settings** if you want it fully offline. [PRIVACY.md](PRIVACY.md#update-check) explains exactly what the check sends.
 
 The websites you open are a different matter. They still need an internet connection, and they see you the way they see any browser. That includes the default link, `https://poke-pings.com`, which you can change.
 
@@ -119,7 +121,7 @@ The websites you open are a different matter. They still need an internet connec
 - **Some sign-ins are refused.** Some sites, such as Google, may refuse to let you sign in from a browser built into another app. This app does not try to get around that.
 - **No protected video.** Video that uses DRM, as most paid streaming services do, does not play.
 - **Windows only.** Windows 10 and 11, 64-bit. No Mac or Linux version.
-- **No automatic updates.** The app never updates itself. The built-in browser is Chromium, and Chromium gets security fixes often. To get them, download the newest release from time to time and install it over the old one. Your data is kept.
+- **Updates.** The installed app (from 1.2.0) updates itself: it downloads a new version in the background, shows a bar in the launcher, and installs it when you restart; your open browsers come back by themselves. The portable file tells you a new version is out and links to it. Versions before 1.2.0 cannot update themselves, so install 1.2.0 by hand once.
 - **It is a plain browser.** All browsers use your normal internet connection and address. The app does not disguise them, does not use proxies, does not fill in forms or click for you, and does not get around queues or captchas.
 
 Follow the rules of the sites you use, such as limits on accounts or sessions per customer.

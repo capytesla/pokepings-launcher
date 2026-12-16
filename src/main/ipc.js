@@ -72,7 +72,7 @@ const optional = (rule) => (value) => (value === null ? null : rule(value));
 const SETTINGS = {
   url: link, count, layout: layoutKind, displayId: display,
   delayMs: (v) => whole(v, 0, 5000, 'The delay must be between 0 and 5000 milliseconds.'),
-  restoreOnStart: flag, confirmCloseAll: flag,
+  restoreOnStart: flag, confirmCloseAll: flag, autoUpdate: flag,
   search: (v) => oneOf(v, ['duckduckgo', 'google', 'bing']),
 };
 const LAUNCH = { url: link, count, layout: layoutKind, displayId: display };
@@ -108,7 +108,7 @@ function userMessage(error) {
   return message.length > 0 && message.length <= 300 && !message.includes('\n') && /[.?]$/.test(message) ? message : null;
 }
 
-function registerIpc({ store, manager, launcher, keeper, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData }) {
+function registerIpc({ store, manager, launcher, keeper, updates, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData }) {
   /* ---- Who is calling ---- */
 
   function fromMainFrameOf(event, file) {
@@ -302,6 +302,17 @@ function registerIpc({ store, manager, launcher, keeper, getState, pushState, ge
         throw new Error('The data folder could not be opened.');
       }
     },
+    checkUpdates: async () => {
+      try {
+        await updates.check();
+      } catch (error) {
+        console.error('Update check failed:', error);
+        throw new Error('Could not check for updates. Check your internet connection and try again.');
+      }
+    },
+    // The open browsers come back by themselves after the restart.
+    installUpdate: () => { updates.install(() => keeper.reopenAfterRestart()); },
+    openDownloadPage: async () => { await updates.openDownloadPage(); },
     openExternal: async ([key]) => {
       const target = key === 'website' ? WEBSITE : key === 'source' ? sourceUrl() : refuse();
       await shell.openExternal(target);

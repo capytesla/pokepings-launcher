@@ -9,6 +9,7 @@
     PP.renderBoard();
     PP.renderProfiles();
     renderRecover();
+    renderUpdate();
   };
 
   /* ---- Views: Profiles takes the place of the board, Settings the place of the launch controls ---- */
@@ -97,6 +98,42 @@
     }
     renderRecover();
     no.focus();
+  });
+
+  /* ---- Update ---- */
+
+  const updateBar = $('update');
+  let laterFor = null; // the version "Later" was pressed for; a newer one asks again
+  let updating = false;
+
+  function renderUpdate() {
+    const u = PP.state.update;
+    const ready = u?.status === 'ready';
+    const out = u?.status === 'available';
+    const shown = (ready || out) && laterFor !== u.version;
+    show(updateBar, shown);
+    if (!shown) return;
+    text($('update-text'), ready
+      ? `Version ${u.version} is ready. Restart to update; your open browsers come back by themselves.`
+      : `Version ${u.version} is out.`);
+    text($('update-yes'), ready ? (updating ? 'Restarting…' : 'Restart now') : 'Download');
+    $('update-yes').disabled = updating;
+  }
+
+  $('update-yes').addEventListener('click', async () => {
+    const u = PP.state.update;
+    if (u?.status === 'ready') {
+      updating = true;
+      renderUpdate();
+      if (!await PP.attempt(() => PP.api.installUpdate(), $('update-error'))) updating = false;
+      renderUpdate();
+    } else {
+      PP.attempt(() => PP.api.openDownloadPage(), $('update-error'));
+    }
+  });
+  $('update-no').addEventListener('click', () => {
+    laterFor = PP.state.update?.version ?? null;
+    renderUpdate();
   });
 
   /* ---- Start ---- */

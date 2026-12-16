@@ -17,8 +17,8 @@ const DAMAGED_COPIES = 3;
 const PROFILE_COLORS = Object.freeze(['#38bdf8', '#ff7ac6', '#a3e635', '#b57bff', '#ff8f3f', '#2dd4a7', '#ff5a5f', '#5b7cfa']);
 const LAYOUTS = ['stack', 'grid', 'cascade', 'tabs'];
 const DEFAULTS = Object.freeze({
-  url: 'https://poke-pings.com', count: 5, layout: 'stack', displayId: null, delayMs: 300,
-  restoreOnStart: false, confirmCloseAll: true, search: 'duckduckgo',
+  url: 'https://poke-pings.com', count: 5, layout: 'tabs', displayId: null, delayMs: 300,
+  restoreOnStart: false, confirmCloseAll: true, search: 'duckduckgo', autoUpdate: true,
 });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -60,6 +60,7 @@ const SETTING_RULES = {
   delayMs: wholeNumber(0, 5000, 'The delay must be between 0 and 5000 milliseconds.'),
   restoreOnStart: yesNo,
   confirmCloseAll: yesNo,
+  autoUpdate: yesNo,
   search: oneOf(Object.keys(SEARCH_ENGINES), 'Choose DuckDuckGo, Google or Bing.'),
 };
 const PROFILE_RULES = {

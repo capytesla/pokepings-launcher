@@ -9,7 +9,7 @@ Only the latest release gets fixes. There are no fixes for older versions.
 | Latest release | Yes |
 | Anything older | No |
 
-The app does not update itself. The built-in browser is Chromium, which gets security fixes often. New releases of PokePings Launcher bring a newer Chromium, so please use the latest one.
+The installed app updates itself from GitHub releases (from version 1.2.0; it can be turned off in Settings). The built-in browser is Chromium, which gets security fixes often, and new releases bring a newer Chromium, so please keep updates on or install the latest release.
 
 ## Reporting a problem
 
@@ -40,7 +40,8 @@ Yes, please report:
 
 - A website opened in a browser can read or change files, run programs, or reach the app's own controls.
 - A website in one browser can read the cookies or data of another browser.
-- The app makes a network request by itself, without a website being opened.
+- The app makes a network request by itself, without a website being opened, other than the update check described in [PRIVACY.md](PRIVACY.md#update-check).
+- An update could be swapped or tampered with on its way to the app.
 - Something in the installer, the portable file or the release process that could let someone tamper with them.
 - A release that ships a Chromium version with a known, serious, fixed bug.
 

@@ -223,6 +223,25 @@ test('the Tabs layout is remembered for a restore', (t) => {
   assert.equal(restored.find((w) => w.profileId === 'p1').tabbed, undefined);
 });
 
+test('restarting into an update brings the open browsers back once, without asking', (t) => {
+  const { run, tick } = setup(t, { restoreOnStart: false });
+  const { manager, keeper } = run();
+  manager.add('p0');
+  manager.add('p1');
+  tick(1500);
+  keeper.reopenAfterRestart();
+  keeper.markClean();
+  const next = run();
+  assert.equal(next.keeper.reopenRequested, true);
+  assert.deepEqual(ids(next.keeper), ['p0', 'p1']);
+  // Only that once: the run after an ordinary quit asks nothing.
+  next.keeper.discardPrevious();
+  next.keeper.markClean();
+  const third = run();
+  assert.equal(third.keeper.reopenRequested, false);
+  assert.equal(third.keeper.previous, null);
+});
+
 test('closing the last windows by hand one after another is a clean exit', (t) => {
   const { run, tick } = setup(t, { restoreOnStart: false });
   const { manager, keeper } = run();

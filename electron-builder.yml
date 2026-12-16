@@ -20,7 +20,13 @@ afterPack: scripts/after-pack.cjs
 asar: true
 npmRebuild: false
 compression: maximum
-publish: null   # no update metadata: the app never goes online by itself
+# Update metadata (latest.yml) for the app's own update check. The release workflow uploads it; nothing is
+# published from here (npm run dist uses --publish never).
+publish:
+  provider: github
+  owner: capytesla
+  repo: pokepings-launcher
+  releaseType: release
 
 electronFuses:
   runAsNode: false

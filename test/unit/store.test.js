@@ -424,7 +424,7 @@ test('a bad import changes nothing, single bad entries are skipped', (t) => {
 
   store.importSetup({ settings: { count: 3, layout: 'x' }, links: [{ url: 'javascript:x' }, { url: 'a.com' }], profiles: [null, { name: 'New', color: 'red', link: 'javascript:x' }] });
   assert.equal(store.settings.count, 3);
-  assert.equal(store.settings.layout, 'stack');
+  assert.equal(store.settings.layout, 'tabs');
   assert.deepEqual(store.links.map((l) => l.url), ['https://a.com/']);
   assert.equal(store.profiles.length, 61);
   assert.equal(store.profiles.at(-1).link, null);

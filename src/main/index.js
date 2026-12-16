@@ -12,6 +12,7 @@ const { BrowserManager } = require('./browser/manager');
 const { LaunchController } = require('./launch');
 const { SessionKeeper } = require('./session-keeper');
 const { registerIpc } = require('./ipc');
+const { Updates } = require('./updates');
 const security = require('./security');
 const internalPages = require('./internal-pages');
 
@@ -19,7 +20,7 @@ const internalPages = require('./internal-pages');
 const MB_PER_BROWSER = 220;
 
 let launcherWindow = null;
-let store, manager, launcher, keeper;
+let store, manager, launcher, keeper, updates;
 let pushTimer = null;
 
 if (!app.requestSingleInstanceLock()) {
@@ -46,6 +47,7 @@ function getState() {
     browsers,
     launch,
     recoverable: keeper.previous ? { count: keeper.previous.count, at: keeper.previous.at } : null,
+    update: { ...updates.state, supported: updates.supported },
     displays: screen.getAllDisplays().map((d, i) => ({
       id: d.id, label: d.label || `Monitor ${i + 1}`, primary: d.id === primary,
       width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor),
@@ -133,12 +135,13 @@ function start() {
   });
   launcher = new LaunchController({ store, manager, screen });
   keeper = new SessionKeeper({ file: path.join(app.getPath('userData'), 'session.json'), manager, store });
+  updates = new Updates({ app, store, shell });
 
   registerIpc({
-    store, manager, launcher, keeper, getState, pushState, clearProfileData, shell, dialog,
+    store, manager, launcher, keeper, updates, getState, pushState, clearProfileData, shell, dialog,
     getLauncherWindow: () => launcherWindow,
   });
-  for (const source of [store, manager, launcher]) source.on(source === manager ? 'changed' : 'change', pushState);
+  for (const source of [store, manager, launcher, updates]) source.on(source === manager ? 'changed' : 'change', pushState);
   launcher.on('change', () => {
     if (!launcher.state.active && BaseWindow.getAllWindows().length === 0) app.quit();
   });
@@ -148,7 +151,9 @@ function start() {
 
   keeper.start();
   showLauncher();
-  if (keeper.previous && store.settings.restoreOnStart) {
+  updates.start();
+  // After an update the browsers that were open come back without asking, as they would with "reopen on start".
+  if (keeper.previous && (store.settings.restoreOnStart || keeper.reopenRequested)) {
     // The keeper only forgets the old session once the restore has finished, so a crash midway loses nothing.
     keeper.restorePrevious((windows) => launcher.restore(windows)).catch((e) => console.error('Restore failed:', e));
   }

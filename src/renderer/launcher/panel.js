@@ -4,7 +4,7 @@
   const { $, el, text, attr, show } = PP;
 
   // What the controls show. It runs ahead of the saved settings while the user is changing something.
-  const draft = PP.draft = { url: '', count: 5, layout: 'stack', displayId: null, delayMs: 300 };
+  const draft = PP.draft = { url: '', count: 5, layout: 'tabs', displayId: null, delayMs: 300 };
   const dirty = new Set();
   const seen = {};
 
@@ -398,7 +398,7 @@
   /* ---- Settings ---- */
 
   delay.addEventListener('input', () => edit('delayMs', delay.valueAsNumber, $('settings-error')));
-  const toggles = { 'set-restore': 'restoreOnStart', 'set-confirm': 'confirmCloseAll', 'set-search': 'search' };
+  const toggles = { 'set-restore': 'restoreOnStart', 'set-confirm': 'confirmCloseAll', 'set-update': 'autoUpdate', 'set-search': 'search' };
   for (const [id, key] of Object.entries(toggles)) {
     const control = $(id);
     control.addEventListener('change', async () => {
@@ -420,7 +420,18 @@
       if (control.type === 'checkbox') { if (control.checked !== state.settings[key]) control.checked = state.settings[key]; }
       else if (document.activeElement !== control && control.value !== state.settings[key]) control.value = state.settings[key];
     }
-    text($('version'), `PokePings Launcher ${state.version}`);
+    const u = state.update ?? {};
+    const status = {
+      checking: 'checking for updates…',
+      downloading: `downloading ${u.version ?? 'the update'}${u.percent ? ` (${u.percent}%)` : ''}`,
+      ready: `${u.version} is ready, restart to update`,
+      available: `${u.version} is out`,
+      error: 'the last update check failed',
+      idle: u.checkedAt ? 'up to date' : '',
+    }[u.status] ?? '';
+    text($('version'), `PokePings Launcher ${state.version}${status ? `, ${status}` : ''}`);
+    show($('check-update'), Boolean(u.supported));
+    $('check-update').disabled = ['checking', 'downloading'].includes(u.status);
   }
 
   async function setup(action, done) {
@@ -432,6 +443,7 @@
   }
   $('set-export').addEventListener('click', () => setup(() => PP.api.exportSetup(), 'Setup exported'));
   $('set-import').addEventListener('click', () => setup(() => PP.api.importSetup(), 'Setup imported'));
+  $('check-update').addEventListener('click', () => PP.attempt(() => PP.api.checkUpdates(), $('about-error')));
   $('open-data').addEventListener('click', () => PP.attempt(() => PP.api.openDataFolder(), $('about-error')));
   $('open-site').addEventListener('click', () => PP.attempt(() => PP.api.openExternal('website'), $('about-error')));
   $('open-source').addEventListener('click', () => PP.attempt(() => PP.api.openExternal('source'), $('about-error')));

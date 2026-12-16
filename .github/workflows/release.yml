@@ -42,6 +42,7 @@ jobs:
             dist/PokePings-Launcher-Setup-*.exe
             dist/PokePings-Launcher-Portable-*.exe
             dist/SHA256SUMS.txt
+            dist/latest.yml
 
   publish:
     needs: build
@@ -60,6 +61,7 @@ jobs:
         run: |
           cd release
           sha256sum -c SHA256SUMS.txt
+          grep -q "path: PokePings-Launcher-Setup-${GITHUB_REF_NAME#v}.exe" latest.yml
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "PokePings Launcher ${GITHUB_REF_NAME#v}" \
-            PokePings-Launcher-Setup-*.exe PokePings-Launcher-Portable-*.exe SHA256SUMS.txt
+            PokePings-Launcher-Setup-*.exe PokePings-Launcher-Portable-*.exe SHA256SUMS.txt latest.yml

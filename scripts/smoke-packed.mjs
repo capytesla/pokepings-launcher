@@ -1,7 +1,7 @@
 // Checks the packed app: fuses, package contents, and that it starts, stays up and writes its data file.
 // Usage: node scripts/smoke-packed.mjs [path to the EXE]   (default: dist/win-unpacked)
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,11 +36,18 @@ for (const name of ['LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'LICENSE.electron.
   assert.ok(existsSync(path.join(dir, name)), `${name} is missing from the package`);
 }
 const asar = createRequire(createRequire(import.meta.url).resolve('electron-builder'))('@electron/asar');
-const extra = asar.listPackage(path.join(dir, 'resources/app.asar'))
-  .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => !/^\/(src(\/.*)?|package\.json)$/.test(file));
+// Only our own code and the production dependencies (the updater and what it needs) may be packed.
+const production = new Set(execSync('npm ls --all --omit=dev --parseable', { encoding: 'utf8' }).split(/\r?\n/)
+  .map((line) => /node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)$/.exec(line)?.[1].replaceAll('\\', '/')).filter(Boolean));
+const packed = asar.listPackage(path.join(dir, 'resources/app.asar')).map((file) => file.replaceAll('\\', '/'));
+const modules = new Set(packed.map((file) => /\/node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file)?.[1]).filter(Boolean));
+const extra = packed.filter((file) => !/^\/(src(\/.*)?|package\.json|node_modules(\/.*)?)$/.test(file));
 assert.deepEqual(extra, [], 'Unexpected files in app.asar');
-assert.deepEqual(readdirSync(path.join(dir, 'resources')), ['app.asar'], 'Unexpected files in resources');
+assert.deepEqual([...modules].filter((name) => !production.has(name)), [], 'Packed modules that are not production dependencies');
+assert.ok(modules.has('electron-updater'), 'The updater is missing');
+// app-update.yml comes with the installer build only; the app sets its update feed itself (src/main/updates.js).
+const resources = readdirSync(path.join(dir, 'resources')).filter((name) => name !== 'app-update.yml');
+assert.deepEqual(resources, ['app.asar'], 'Unexpected files in resources');
 console.log('Package contents are as expected.');
 
 const dataDir = mkdtempSync(path.join(os.tmpdir(), 'pokepings-smoke-'));
