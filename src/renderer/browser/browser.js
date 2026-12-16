@@ -504,6 +504,19 @@ $('reload').addEventListener('click', () => run(activeTab()?.loading ? 'stop' : 
 $('home').addEventListener('click', () => run('home'));
 $('zoom').addEventListener('click', () => run('zoomReset'));
 $('launcher').addEventListener('click', () => run('openLauncher'));
+$('batch-done').addEventListener('click', () => run('batchDone'));
+
+/** While a queue batch waits for the person, every browser of it shows the Done button that holds the batch. */
+function renderBatch() {
+  const { batch } = state;
+  const button = $('batch-done');
+  button.hidden = !batch;
+  if (!batch) return;
+  const of = button.querySelector('.batch-of');
+  const label = `Batch ${batch.batch}/${batch.batches}`;
+  if (of.textContent !== label) of.textContent = label;
+  button.title = `Solve the captcha in all ${batch.size} windows of this batch, then press Done. They are kept in the queue in the background and the next ones open.`;
+}
 $('menu').addEventListener('click', () => run('appMenu'));
 $('new-tab').addEventListener('click', () => run('newTab', {}));
 
@@ -520,6 +533,7 @@ function render(next) {
   renderAddress();
   renderFind(state.find);
   renderToolbar();
+  renderBatch();
 }
 
 // A dropped file or link must not replace this UI. Dropping text into a field still works.

@@ -510,3 +510,22 @@ dialog[open] { animation: rise .16s var(--ease); }
   .tile[data-status="opening"] .orb { animation: none; border-top-color: var(--ping); border-style: dotted; }
   .row[data-busy="working"]::after, #bulk-bar[data-busy] p::before { animation: none; }
 }
+
+/* ---------- queue batches ---------- */
+.hold-start { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.hold-start .field.tiny { width: 56px; }
+.hold-start .btn { margin-left: auto; }
+.hold-run { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--purple) 22%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--purple) 55%, transparent); }
+.hold-step { font-weight: 700; color: var(--text); }
+.hold-say { color: var(--text); font-size: 13px; }
+.hold-run .btn.hold-done { background: var(--ping); border-color: transparent; color: #04210f; font-weight: 700; }
+.hold-run .btn.hold-done:hover { filter: brightness(1.08); }
+.hold-held { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+
+.tile[data-status="held"] { background: var(--surface-3); border-color: color-mix(in srgb, var(--lavender) 45%, var(--line-strong)); color: var(--text); }
+.tile[data-status="held"]:hover { background: var(--surface-4); }
+.tile[data-status="held"] .orb { border-color: var(--lavender); background: transparent; border-style: dashed; }
+.tile[data-status="held"] .tile-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tile[data-turn] { border-color: var(--ping); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ping) 55%, transparent); }
+.tile[data-turn] .tile-title { color: var(--ping) !important; }
+.tile[data-turn] .orb { border-style: solid; border-color: var(--ping); background: var(--ping); }

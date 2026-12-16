@@ -12,6 +12,7 @@
 <script defer src="board.js"></script>
 <script defer src="panel.js"></script>
 <script defer src="profiles.js"></script>
+<script defer src="holder.js"></script>
 <script defer src="launcher.js"></script>
 </head>
 <body>
@@ -34,6 +35,8 @@
   <symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2.5 14.25 13.25H1.75zM8 6.75v3M8 11.5v.01"/></symbol>
   <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77L2.75 5.75M2.75 2.5v3.25H6M8 5.25V8l2 1.25"/></symbol>
   <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v7.75M4.75 7 8 10.25 11.25 7M2.75 13.25h10.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.5"/><path d="M10.75 5.25V3.75a1.5 1.5 0 0 0-1.5-1.5h-5.5a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3.25 3.25L13 5"/></symbol>
   <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.75h3.75V6.5M13 3 7.75 8.25"/></symbol>
 </svg>
 
@@ -152,6 +155,30 @@
         </div>
         <p class="hint" id="tabs-hint"><strong>Tabs</strong> is recommended: one window instead of dozens, and every tab still keeps its own logins.</p>
       </fieldset>
+
+      <div class="block hold" id="hold-block">
+        <div class="block-head"><label for="hold-size">Queue batches</label></div>
+        <div class="hold-start" id="hold-start">
+          <span>Open</span>
+          <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="5" aria-describedby="hold-hint">
+          <span>at a time</span>
+          <button type="button" class="btn" id="hold-go">Start</button>
+        </div>
+        <p class="hint" id="hold-hint">Opens the number of browsers above a few at a time. Solve each one's captcha, press <strong>Done</strong>, and they are kept alive in the background, light on memory, while the next ones open.</p>
+        <div class="hold-run" id="hold-run" hidden>
+          <p class="hold-step" id="hold-step" role="status"></p>
+          <p class="hold-say" id="hold-say"></p>
+          <div class="pair">
+            <button type="button" class="btn hold-done" id="hold-done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Done</button>
+            <button type="button" class="btn" id="hold-stop">Stop</button>
+          </div>
+        </div>
+        <div class="hold-held" id="hold-held" hidden>
+          <p id="hold-count"></p>
+          <button type="button" class="text-btn" id="hold-drop">Drop all</button>
+        </div>
+        <p class="error" id="hold-error" role="alert" hidden></p>
+      </div>
 
       <div class="block" id="display-block" hidden>
         <div class="block-head"><label for="display">Monitor</label></div>

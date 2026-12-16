@@ -189,3 +189,14 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
   .tab.active { border: 1px solid CanvasText; border-bottom: 0; }
   #profile, #url.covered { forced-color-adjust: none; }
 }
+
+/* ---------- queue batch ---------- */
+#batch-done {
+  flex: none; display: flex; align-items: center; gap: 7px; height: 32px; margin-right: 6px; padding: 0 12px; border-radius: 8px;
+  background: #3ddc84; color: #04210f; font-size: 13px; white-space: nowrap;
+}
+#batch-done:hover { filter: brightness(1.08); }
+#batch-done b { font-weight: 800; }
+#batch-done .batch-of { padding-left: 7px; border-left: 1px solid rgb(4 33 15 / .3); font-variant-numeric: tabular-nums; opacity: .8; }
+@media (max-width: 900px) { #batch-done .batch-say { display: none; } }
+@media (max-width: 640px) { #batch-done .batch-of { display: none; } }

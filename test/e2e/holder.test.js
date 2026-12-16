@@ -1,0 +1,66 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { scenario, until } = require('./helpers/app');
+
+const held = (s) => Object.entries(s.browsers).filter(([, b]) => b.status === 'held').map(([id]) => id);
+
+scenario('queue batches: Done holds the batch without reloading it, opens the next, and a held page comes back as it is', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0, layout: 'grid' });
+  await app.call('startBatch', { url: site.url('/live/q?after=600'), total: 5, size: 2, displayId: null });
+
+  let state = await app.untilState('first batch of 2 waiting for Done', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 2
+    && s.batch.current.every((id) => s.browsers[id]?.status === 'open'));
+  assert.equal(state.batch.batches, 3);
+  const first = state.batch.current;
+  // Every browser of the batch shows the Done button.
+  const wins = await until('two windows', () => app.browsers(), (l) => l.length === 2);
+  for (const w of wins) assert.deepEqual((await app.uiState(w)).batch, { batch: 1, batches: 3, size: 2 });
+  const pageIds = (await app.browsers()).flatMap((w) => w.views.filter((v) => v.url.includes('/live/q')).map((v) => v.wc));
+  const requestsBefore = site.requests.filter((r) => r.path.startsWith('/live/q')).length;
+
+  // Done from a browser's own button.
+  // The window goes away while it answers, so the reply may never come.
+  await app.command(wins[0], 'batchDone', {}).catch(() => {});
+  state = await app.untilState('second batch open, first held', (s) => s.batch.batch === 2 && !s.batch.opening
+    && first.every((id) => s.browsers[id]?.status === 'held'));
+  assert.equal(site.requests.filter((r) => r.path.startsWith('/live/q')).length, requestsBefore + 2, 'held pages were not reloaded, only the next two loaded');
+  // The held pages keep running with no window: their title keeps ticking.
+  const ticks = () => app.main(({ webContents }, ids) => ids.map((i) => webContents.fromId(i)?.getTitle()), pageIds);
+  const t1 = await ticks();
+  await new Promise((r) => setTimeout(r, 1500));
+  const t2 = await ticks();
+  for (const [i, t] of t2.entries()) assert.ok(Number(t.split(' ')[1]) > Number(t1[i].split(' ')[1]) + 3, `held page ${i} kept running: ${t1[i]} -> ${t}`);
+  assert.ok(state.browsers[first[0]].heldAt > 0);
+  assert.equal(state.browsers[first[0]].queue?.kind, 'wait');
+
+  // Normal Launch must not open a second page for a held profile.
+  await app.call('batchDone');
+  state = await app.untilState('last batch of one', (s) => s.batch.batch === 3 && !s.batch.opening && s.batch.current.length === 1);
+  await app.call('batchDone');
+  state = await app.untilState('finished with five held', (s) => !s.batch.active && held(s).length === 5);
+  assert.equal((await app.browsers()).length, 0, 'no windows left');
+
+  // Back into a real browser: the same page, not reloaded.
+  const live = site.requests.length;
+  await app.call('showHeld', first[0]);
+  state = await app.untilState('shown again', (s) => s.browsers[first[0]]?.status === 'open');
+  const [win] = await until('one window', () => app.browsers(), (l) => l.length === 1 && l[0].visible);
+  assert.ok(win.views.some((v) => pageIds.includes(v.wc)), 'the same web contents');
+  assert.equal(site.requests.length, live, 'nothing was loaded again');
+  assert.equal((await app.uiState(win)).batch, null);
+
+  await app.call('dropHeld', first[1]);
+  await app.untilState('dropped', (s) => !s.browsers[first[1]]);
+  await app.call('dropAllHeld');
+  await app.untilState('none held', (s) => held(s).length === 0);
+});
+
+scenario('a held queue that lets the browser in says so', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('startBatch', { url: site.url('/live/q?after=4'), total: 1, size: 1, displayId: null });
+  await app.untilState('batch open', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 1);
+  await app.call('batchDone');
+  await app.untilState('let in', (s) => Object.values(s.browsers).some((b) => b.status === 'held' && b.turn), 20_000);
+});

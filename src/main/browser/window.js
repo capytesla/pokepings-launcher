@@ -229,8 +229,10 @@ class BrowserWindowView extends EventEmitter {
    * `mixed`: a window of tabs that each belong to their own profile (the "Tabs" layout). Then `profile` only names the
    * window, and every tab carries the profile and session it was opened with.
    */
-  constructor({ profile, session, store, bounds, maximized, onOpenLauncher, mixed = false }) {
+  constructor({ profile, session, store, bounds, maximized, onOpenLauncher, mixed = false, batch = null }) {
     super();
+    // { info(profileId), done() }: the queue batch the browser's profile is in (see ../holder.js), for the Done button.
+    this.batch = batch;
     this.profile = profile;
     this.session = session;
     this.mixed = mixed;
@@ -553,6 +555,7 @@ class BrowserWindowView extends EventEmitter {
       fullscreen: open && this.win.isFullScreen(),
       zoom: history ? active.wc.getZoomFactor() : 1,
       find: { open: this.find.open, matches: this.find.matches, active: this.find.active },
+      batch: (active && this.batch?.info(this.profileOf(active).id)) ?? null,
     };
   }
 
@@ -624,17 +627,18 @@ class BrowserWindowView extends EventEmitter {
   /* ---------- tabs ---------- */
 
   /** `adopt` is the web contents Chromium already made for window.open, which keeps window.opener working. */
-  addTab({ url, adopt, loadOptions, opener, select = true, index, profile, session }) {
+  /** `page` is a live page taken out of another window (see detachTab), which moves in as it is, without loading. */
+  addTab({ url, adopt, page, loadOptions, opener, select = true, index, profile, session }) {
     // A tab stays in the profile it came from: the page that opened it, else the tab it was made next to.
     const from = opener ?? this.active;
     profile ??= this.profileOf(from);
     session ??= this.sessionOf(from);
-    const view = new WebContentsView({
+    const view = page?.view ?? new WebContentsView({
       webPreferences: { ...PAGE_PREFERENCES, session }, ...(adopt && { webContents: adopt }),
     });
     const tab = {
-      id: nextTabId++, view, wc: view.webContents, target: url, openerId: opener?.id, openedByPage: Boolean(adopt),
-      favicon: null, committed: false, crashed: false, navigation: 0,
+      id: nextTabId++, view, wc: view.webContents, target: page ? view.webContents.getURL() : url, openerId: opener?.id, openedByPage: Boolean(adopt),
+      favicon: page?.favicon ?? null, committed: Boolean(page), crashed: false, navigation: 0, origin: page ? parseUrl(view.webContents.getURL())?.origin : undefined,
       ...(this.mixed && { profile, session }),
     };
     if (index === undefined) {
@@ -654,7 +658,12 @@ class BrowserWindowView extends EventEmitter {
     view.setBounds({ x: 0, y: CHROME_HEIGHT, width, height: Math.max(0, height - CHROME_HEIGHT) });
     this.wirePage(tab, () => !this.closed && this.tabs.includes(tab));
     this.wireTab(tab);
-    if (!adopt) this.load(tab, url, loadOptions);
+    if (page) {
+      // The old window's listeners stay on these web contents but do nothing; these are the ones it answers to now.
+      view.webContents.setBackgroundThrottling(true);
+      view.webContents.setAudioMuted(false);
+      view.setBackgroundColor('#ffffff');
+    } else if (!adopt) this.load(tab, url, loadOptions);
     if (select) this.selectTab(tab);
     this.changed();
     return tab;
@@ -724,6 +733,24 @@ class BrowserWindowView extends EventEmitter {
       if (alive(tab.wc)) tab.wc.close();
     }, FOCUS_GRACE_MS);
     this.changed();
+  }
+
+  /**
+   * Takes a tab out of this window with its page still running, for the queue holder. Nothing is reloaded: the page
+   * keeps its place in a waiting room. A window left without tabs closes. Returns { view, wc, favicon } or null.
+   */
+  detachTab(tab) {
+    const index = this.tabs.indexOf(tab);
+    if (index < 0 || !alive(tab.wc)) return null;
+    if (this.fullscreenTab === tab) this.endHtmlFullscreen();
+    if (this.active === tab && this.tabs.length > 1) this.selectTab(this.tabs[index + 1] ?? this.tabs[index - 1]);
+    this.tabs.splice(index, 1);
+    if (this.active === tab) this.active = null;
+    for (const [id, t] of this.lastSelected) if (t === tab) this.lastSelected.delete(id);
+    this.quietly(() => this.win.contentView.removeChildView(tab.view), FOCUS_GRACE_MS);
+    if (!this.tabs.length) this.close();
+    else this.changed();
+    return { view: tab.view, wc: tab.wc, favicon: tab.favicon };
   }
 
   reopenTab() {
@@ -1211,6 +1238,7 @@ const COMMANDS = {
   },
   devTools: (w) => w.active.wc.toggleDevTools(),
   closeWindow: (w) => w.close(),
+  batchDone: (w) => w.batch?.done(),
 };
 
 module.exports = {

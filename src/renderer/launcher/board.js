@@ -27,24 +27,35 @@
     const front = PP.iconButton('front', 'Bring to front', { tabIndex: -1 });
     const reload = PP.iconButton('reload', 'Reload', { tabIndex: -1 });
     const close = PP.iconButton('close', 'Close', { tabIndex: -1 });
-    const actions = el('span', { className: 'tile-actions' }, front, reload, close);
+    const copy = PP.iconButton('copy', 'Copy queue link', { tabIndex: -1 });
+    const out = PP.iconButton('out', 'Open the queue link in your own browser', { tabIndex: -1 });
+    const actions = el('span', { className: 'tile-actions' }, copy, out, front, reload, close);
     const node = el('li', { className: 'tile' }, main, el('span', { className: 'ping' }), actions);
-    const tile = { node, main, name, stem, tail, title, meta, actions, buttons: [front, reload, close], key: null, seen: '', status: 'idle', error: '' };
+    const tile = { node, main, name, stem, tail, title, meta, actions, buttons: [copy, out, front, reload, close], copy, out, front, reload, close, key: null, seen: '', status: 'idle', error: '' };
 
     main.addEventListener('click', () => activate(tile));
     main.addEventListener('focus', () => makeCurrent(tile));
-    front.addEventListener('click', () => run(tile, () => PP.api.focusBrowser(tile.key)));
+    front.addEventListener('click', () => run(tile, () => (tile.status === 'held' ? PP.api.showHeld(tile.key) : PP.api.focusBrowser(tile.key))));
     reload.addEventListener('click', () => run(tile, () => PP.api.reloadBrowser(tile.key)));
-    close.addEventListener('click', () => { main.focus(); run(tile, () => PP.api.closeBrowser(tile.key)); });
+    close.addEventListener('click', () => {
+      main.focus();
+      run(tile, () => (tile.status === 'held' ? PP.api.dropHeld(tile.key) : PP.api.closeBrowser(tile.key)));
+    });
+    copy.addEventListener('click', () => run(tile, async () => { await PP.api.copyHeldLink(tile.key); PP.say('Queue link copied'); }));
+    out.addEventListener('click', () => run(tile, () => PP.api.openHeldExternal(tile.key)));
     node.addEventListener('animationend', (e) => { if (e.animationName === 'ping') node.classList.remove('pinging'); });
     node.tile = tile;
     return tile;
   }
 
-  const isOpen = (tile) => tile.status === 'open' || tile.status === 'crashed';
+  const isOpen = (tile) => tile.status === 'open' || tile.status === 'crashed' || tile.status === 'held';
 
   async function activate(tile) {
     if (tile.status === 'opening') return;
+    if (tile.status === 'held') {
+      await run(tile, () => PP.api.showHeld(tile.key));
+      return;
+    }
     if (tile.ghost === undefined) {
       await run(tile, () => (isOpen(tile) ? PP.api.focusBrowser(tile.key) : PP.api.openBrowser(tile.key)));
       return;
@@ -155,7 +166,21 @@
     return [`Queue opens in ${clock}`, `queue opens in ${h ? `${h} hours ` : ''}${m} minutes ${Number(s)} seconds`];
   }
 
+  const since = (at) => {
+    const s = Math.max(0, Math.round((Date.now() - at) / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`;
+  };
+
   function describe(status, next, profile, browser, link) {
+    if (status === 'held') {
+      if (browser.turn) return ['Let in! Click to open', 'let in by the queue, click to open it'];
+      if (browser.crashed) return ['Page stopped, click to open', 'held page stopped working'];
+      const queue = queueText(browser.queue);
+      if (queue) return queue;
+      return [browser.title || 'Held', `held, ${browser.title || 'page'}`];
+    }
     if (status === 'open' && browser.queue) {
       const queue = queueText(browser.queue);
       if (queue) return queue;
@@ -176,11 +201,11 @@
     if (tile.error && tile.errorStatus !== status) tile.error = '';
     let [shown, spoken] = describe(status, next, profile, browser, link);
     if (tile.error) shown = spoken = tile.error;
-    const tabs = browser?.tabs > 1 ? `${browser.tabs} tabs` : '';
+    const tabs = status === 'held' ? `Held ${since(browser.heldAt)}` : browser?.tabs > 1 ? `${browser.tabs} tabs` : '';
     const loading = status === 'open' && browser.loading;
     tile.ghost = ghost;
 
-    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error].join('\n');
+    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error, browser?.turn].join('\n');
     if (seen === tile.seen) return;
     tile.seen = seen;
 
@@ -193,7 +218,17 @@
     attr(node, 'data-loading', loading ? '' : null);
     attr(node, 'data-error', tile.error ? '' : null);
     attr(node, 'data-paused', profile.paused ? '' : null);
-    attr(node, 'data-queue', status === 'open' && browser.queue ? browser.queue.kind : null);
+    attr(node, 'data-queue', (status === 'open' || status === 'held') && browser.queue ? browser.queue.kind : null);
+    attr(node, 'data-turn', status === 'held' && browser.turn ? '' : null);
+    if (status === 'held' && browser.turn && !tile.turned && !firstRender) node.classList.add('pinging');
+    tile.turned = status === 'held' && browser.turn;
+    show(tile.copy, status === 'held');
+    show(tile.out, status === 'held');
+    show(tile.reload, status !== 'held');
+    attr(tile.front, 'aria-label', status === 'held' ? 'Open in a browser' : 'Bring to front');
+    attr(tile.front, 'title', status === 'held' ? 'Open in a browser' : 'Bring to front');
+    attr(tile.close, 'aria-label', status === 'held' ? 'Drop this queue' : 'Close');
+    attr(tile.close, 'title', status === 'held' ? 'Drop this queue' : 'Close');
     node.style.setProperty('--c', profile.color);
     const [, start, number] = /^(.*?)(\s*\d+)?$/s.exec(profile.name);
     text(tile.stem, start);
@@ -208,7 +243,7 @@
 
   // A queue that has not opened yet counts down on its tile every second.
   setInterval(() => {
-    if (Object.values(PP.state?.browsers ?? {}).some((b) => b?.queue?.kind === 'early')) PP.renderBoard();
+    if (Object.values(PP.state?.browsers ?? {}).some((b) => b?.queue?.kind === 'early' || b?.status === 'held')) PP.renderBoard();
   }, 1000);
 
   PP.renderBoard = () => {
@@ -264,14 +299,16 @@
     const all = Object.values(state.browsers);
     const open = all.filter((b) => b.status === 'open').length;
     const crashed = all.filter((b) => b.status === 'crashed').length;
-    const waiting = all.length - open - crashed;
+    const held = all.filter((b) => b.status === 'held').length;
+    const waiting = all.length - open - crashed - held;
     const next = launching ? 0 : plan.opens;
-    const seen = [open, crashed, waiting, next].join();
+    const seen = [open, crashed, waiting, next, held].join();
     if (seen !== legendSeen) {
       legendSeen = seen;
       $('legend').replaceChildren(...[
         open && legendItem('on', `${open} open`),
         crashed && legendItem('bad', `${crashed} stopped`),
+        held && legendItem('ring', `${held} held`),
         waiting && legendItem('ring', `${waiting} to go`),
         next && legendItem('ring', open + crashed ? `${next} next` : `${next} will open`),
       ].filter(Boolean));

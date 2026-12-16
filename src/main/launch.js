@@ -163,7 +163,8 @@ class LaunchController extends EventEmitter {
     while (run.queue.length) {
       const item = run.queue[0];
       const profile = this._profile(item.profileId);
-      if (!profile || (item.type === 'launch' && profile.paused)) {
+      // A browser whose page the queue holder keeps is skipped: a second page would lose track of that queue.
+      if (!profile || (item.type === 'launch' && (profile.paused || this.isHeld?.(item.profileId)))) {
         this._drop(run, item);
         continue;
       }

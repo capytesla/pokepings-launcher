@@ -38,10 +38,15 @@ const clean = (value) => value.replace(/\s+/g, ' ').trim();
  * @returns {null | {kind: 'wait', text: string} | {kind: 'early', seconds: number, starts: string|null}}
  * 'wait': in the queue; text is the site's own estimate, such as "20 minutes" or "more than an hour".
  * 'early': the queue has not started; seconds until it does.
+ * 'turn': the queue has let this browser in.
  */
 function parseQueue(raw) {
   if (typeof raw !== 'string' || !raw) return null;
   const text = raw.replace(/\r/g, '');
+
+  // Let in: the waiting room says so before it sends the browser on to the store.
+  if (/\bit['’]?s your turn\b|you['’]?re (?:now )?being redirected|you have \d+ minutes to complete your purchase/i.test(text)
+    && !/when it['’]?s your turn/i.test(text)) return { kind: 'turn' };
 
   const wait = /(?:estimated time to enter|estimated wait time(?: is)?|your estimated wait time is)\s*:?[ \t]*\n?[ \t]*([^\n]{1,60})/i.exec(text);
   if (wait) {

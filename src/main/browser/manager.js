@@ -28,12 +28,14 @@ class BrowserManager extends EventEmitter {
     this.sessions = new Map();      // profileId -> promise of a prepared session; preparing twice would throw
     this.dirty = new Set();
     this.changeTimer = null;
+    this.batch = null;              // { info(profileId), done() } of the queue holder, for the browsers' Done button
     // Electron's default menu would add its own Ctrl+R, Ctrl+W and zoom keys on top of ours.
     Menu.setApplicationMenu(null);
   }
 
   /** `tabbed`: open it as a tab of the shared window instead of a window of its own. */
-  async open({ profile, tabs = [], activeTab = 0, bounds, maximized = false, tabbed = false }) {
+  /** `page`: a live page from the queue holder, which becomes the only tab of a new window of its own. */
+  async open({ profile, tabs = [], activeTab = 0, bounds, maximized = false, tabbed = false, page }) {
     const { id } = profile;
     while (this.opening.has(id)) await this.opening.get(id).catch(() => {});
     const existing = this.windows.get(id);
@@ -50,17 +52,25 @@ class BrowserManager extends EventEmitter {
       this.shared.focusProfile(id);
       return;
     }
+    if (page) {
+      const opening = this.create({ profile, tabs: [page.wc.getURL()], activeTab: 0, bounds, maximized, page })
+        .finally(() => this.opening.delete(id));
+      this.opening.set(id, opening);
+      await opening;
+      return;
+    }
     const opening = (tabbed ? this.addToShared({ profile, tabs, activeTab, bounds, maximized }) : this.create({ profile, tabs, activeTab, bounds, maximized }))
       .finally(() => this.opening.delete(id));
     this.opening.set(id, opening);
     await opening;
   }
 
-  async create({ profile, tabs, activeTab, bounds, maximized }) {
+  async create({ profile, tabs, activeTab, bounds, maximized, page }) {
     const { id } = profile;
     const ses = await this.sessionFor(profile);
     const view = new BrowserWindowView({
       profile, session: ses, store: this.store, bounds: bounds ?? this.defaultBounds(), maximized, onOpenLauncher: this.onOpenLauncher,
+      batch: this.batch,
     });
     this.windows.set(id, view);
     this.stacking.push(id);
@@ -75,7 +85,31 @@ class BrowserManager extends EventEmitter {
       this.dirty.delete(id);
       this.emit('closed', id);
     });
-    try { await view.open(tabs, activeTab); } catch (e) { view.close(); throw e; }
+    try { await view.open(tabs, activeTab, page ? { page } : {}); } catch (e) { view.close(); throw e; }
+  }
+
+  /**
+   * Takes the page a profile is on out of its browser, still running, and closes the rest of that browser.
+   * Returns { view, wc, favicon } or null. See ../holder.js.
+   */
+  detach(id) {
+    const own = this.windows.get(id);
+    if (own) {
+      const page = own.detachTab(own.active);
+      own.close();
+      return page;
+    }
+    const tab = this.sharedPage(id);
+    if (!tab) return null;
+    const page = this.shared.detachTab(tab);
+    if (this.shared && !this.shared.closed) this.shared.closeProfile(id);
+    this.syncShared();
+    return page;
+  }
+
+  /** The browsers' Done button shows or hides with the batch. */
+  refreshBatch() {
+    for (const view of [...this.windows.values(), ...(this.shared ? [this.shared] : [])]) view.changed();
   }
 
   /** A profile's tabs go into the shared window, which is made for the first one. */
@@ -97,7 +131,7 @@ class BrowserManager extends EventEmitter {
   async createShared({ profile, session: ses, tabs, activeTab, bounds, maximized }) {
     const view = new BrowserWindowView({
       profile: SHARED_WINDOW, session: ses, store: this.store, bounds: bounds ?? this.defaultBounds(), maximized,
-      onOpenLauncher: this.onOpenLauncher, mixed: true,
+      onOpenLauncher: this.onOpenLauncher, mixed: true, batch: this.batch,
     });
     const group = `shared-${++this.sharedWindows}`;
     this.shared = view;

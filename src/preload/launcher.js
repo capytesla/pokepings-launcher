@@ -10,6 +10,8 @@ const METHODS = [
   'restoreSession', 'dismissSession',
   'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
   'checkUpdates', 'installUpdate', 'openDownloadPage',
+  'startBatch', 'batchDone', 'stopBatch', 'clearBatch', 'holdBrowser',
+  'showHeld', 'dropHeld', 'dropAllHeld', 'copyHeldLink', 'openHeldExternal',
 ];
 
 async function invoke(channel, args) {

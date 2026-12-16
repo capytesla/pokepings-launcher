@@ -31,6 +31,19 @@ async function startSite({ port = 0 } = {}) {
           ? html("You're early!", `<p>The event will begin at: 3:24 PM PST</p><div>${pad(Math.floor(seconds / 60))} Minutes ${pad(seconds % 60)} Seconds</div>`)
           : html('Virtual queue', `<p><b>Estimated time to enter:</b> <span>${text.replace(/[<&]/g, '')}</span></p>`));
       }
+      case 'live': { // a waiting room that counts itself down in the page, then lets the browser in
+        const after = Number(url.searchParams.get('after') ?? 6);
+        return send(html('Virtual queue', `<p><b>Estimated time to enter:</b> <span id="left"></span></p><script>
+          const end = Date.now() + ${after * 1000}; let ticks = 0;
+          const tick = () => {
+            ticks++; document.title = 'tick ' + ticks;
+            const left = Math.ceil((end - Date.now()) / 1000);
+            if (left > 0) document.getElementById('left').textContent = left + ' seconds';
+            else { document.body.innerHTML = "<h1>It's your turn!</h1><p>You have 10 minutes to complete your purchase.</p>"; clearInterval(timer); }
+          };
+          const timer = setInterval(tick, 250); tick();
+        </script>`));
+      }
       case 'slow': return void setTimeout(() => send(html('Slow page')), Number(url.searchParams.get('ms') || 3000));
       case 'popup': return send(html('Popup page',
         '<a id="blank" target="_blank" href="/visit/blank">new tab</a><button id="open" onclick="window.open(\'/visit/opened\')">open</button>'));

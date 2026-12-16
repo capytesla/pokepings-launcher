@@ -32,3 +32,11 @@ test('anything else is not a queue', () => {
     assert.equal(parseQueue(page), null);
   }
 });
+
+test('a waiting room that lets the browser in says so', () => {
+  assert.deepEqual(parseQueue("It's your turn!\nYou have 10 minutes to complete your purchase."), { kind: 'turn' });
+  assert.deepEqual(parseQueue('It’s your turn'), { kind: 'turn' });
+  // Still waiting: the queue page talks about the turn that is coming.
+  const waiting = "You are now in line. When it's your turn, you'll have 10 minutes to complete your purchase.\nEstimated time to enter: 20 minutes";
+  assert.deepEqual(parseQueue(waiting), { kind: 'wait', text: '20 minutes' });
+});

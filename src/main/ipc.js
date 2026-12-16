@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { ipcMain, app } = require('electron');
+const { ipcMain, app, clipboard } = require('electron');
 const { resolveLink, isWebUrl } = require('./url');
 const { isFile, LAUNCHER_FILE, BROWSER_UI_FILE } = require('./security');
 
@@ -78,6 +78,7 @@ const SETTINGS = {
 const LAUNCH = { url: link, count, layout: layoutKind, displayId: display };
 const PROFILE = { name: text, color: (v) => (/^#[0-9a-f]{6}$/.test(text(v, 7)) ? v : refuse()), link: optional(link), paused: flag };
 const LINK = { label: optional(text), url: link };
+const BATCH = { url: link, total: count, size: (v) => whole(v, 1, 12, 'Open between 1 and 12 at a time.'), displayId: display };
 
 const tabId = (v) => ((Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^[\w-]{1,64}$/.test(v)) ? v : refuse());
 const TAB = { id: tabId };
@@ -94,7 +95,7 @@ const COMMANDS = {
   find: (p) => need(shape(p, { text, forward: flag }), 'text'),
   tabMenu: (p) => need(shape(p, TAB), 'id'),
 };
-for (const name of ['back', 'forward', 'reload', 'stop', 'home', 'findOpen', 'findClose', 'zoomIn', 'zoomOut', 'zoomReset', 'openLauncher', 'appMenu']) {
+for (const name of ['back', 'forward', 'reload', 'stop', 'home', 'findOpen', 'findClose', 'zoomIn', 'zoomOut', 'zoomReset', 'openLauncher', 'appMenu', 'batchDone']) {
   COMMANDS[name] = () => ({});
 }
 
@@ -109,7 +110,7 @@ function userMessage(error) {
   return message.length > 0 && message.length <= 300 && !message.includes('\n') && /[.?]$/.test(message) ? message : null;
 }
 
-function registerIpc({ store, manager, launcher, keeper, updates, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData }) {
+function registerIpc({ store, manager, launcher, keeper, updates, holder, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData }) {
   /* ---- Who is calling ---- */
 
   function fromMainFrameOf(event, file) {
@@ -258,6 +259,30 @@ function registerIpc({ store, manager, launcher, keeper, updates, getState, push
       if (manager.isOpen(target)) manager.close(target);
     },
     reloadBrowser: ([profileId]) => { manager.reload(open(id(profileId))); },
+
+    startBatch: async ([options]) => {
+      const given = shape(options, BATCH);
+      if (!given.total || !given.size) refuse();
+      await holder.start(given);
+    },
+    batchDone: async () => { await holder.done(); },
+    stopBatch: () => { holder.stop(); },
+    clearBatch: () => { holder.clearRun(); },
+    holdBrowser: ([profileId]) => {
+      if (!holder.hold(open(id(profileId)))) throw new Error('That browser could not be held.');
+    },
+    showHeld: async ([profileId]) => { await holder.show(existing(id(profileId)).id); },
+    dropHeld: ([profileId]) => { holder.drop(id(profileId)); },
+    dropAllHeld: () => { holder.dropAll(); },
+    copyHeldLink: ([profileId]) => {
+      const url = holder.linkOf(id(profileId)) ?? refuse('That queue is no longer held.');
+      clipboard.writeText(url);
+    },
+    openHeldExternal: async ([profileId]) => {
+      const url = holder.linkOf(id(profileId)) ?? refuse('That queue is no longer held.');
+      if (!isWebUrl(url)) throw new Error('That link cannot be opened in another browser.');
+      await shell.openExternal(url);
+    },
 
     closeAll: async () => {
       // Without this a launch that is still running would keep opening browsers behind the ones just closed.

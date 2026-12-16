@@ -11,6 +11,7 @@ const { Store } = require('./store');
 const { BrowserManager } = require('./browser/manager');
 const { LaunchController } = require('./launch');
 const { SessionKeeper } = require('./session-keeper');
+const { QueueHolder } = require('./holder');
 const { registerIpc } = require('./ipc');
 const { Updates } = require('./updates');
 const security = require('./security');
@@ -20,7 +21,7 @@ const internalPages = require('./internal-pages');
 const MB_PER_BROWSER = 220;
 
 let launcherWindow = null;
-let store, manager, launcher, keeper, updates;
+let store, manager, launcher, keeper, updates, holder;
 let pushTimer = null;
 
 if (!app.requestSingleInstanceLock()) {
@@ -38,6 +39,7 @@ function getState() {
   const { queued, opening, ...launch } = launcher.state;
   for (const id of queued) browsers[id] ??= { status: 'queued', title: '', tabs: 0, loading: false };
   for (const id of opening) browsers[id] ??= { status: 'opening', title: '', tabs: 0, loading: true };
+  for (const id of holder.ids()) browsers[id] ??= holder.status(id);
   const primary = screen.getPrimaryDisplay().id;
   return {
     version: app.getVersion(),
@@ -46,6 +48,7 @@ function getState() {
     profiles: store.profiles,
     browsers,
     launch,
+    batch: holder.batchState,
     recoverable: keeper.previous ? { count: keeper.previous.count, at: keeper.previous.at } : null,
     wiping: wiping && { total: wiping.total, done: [...wiping.done] },
     update: { ...updates.state, supported: updates.supported },
@@ -92,6 +95,18 @@ function showLauncher() {
   launcherWindow.once('ready-to-show', () => (minimized ? launcherWindow.minimize() : launcherWindow.show()));
   // Windows shutdown can skip before-quit. The session is left unmarked so the browsers are offered again.
   launcherWindow.on('session-end', () => store.flush());
+  // Held queues live only in this app. Closing the launcher with no browser left would end them, so it asks first.
+  launcherWindow.on('close', (event) => {
+    if (!holder?.count || manager.openIds().length) return;
+    const answer = dialog.showMessageBoxSync(launcherWindow, {
+      type: 'warning', title: 'PokePings Launcher', noLink: true, defaultId: 1, cancelId: 1,
+      message: `${holder.count} held ${holder.count === 1 ? 'queue' : 'queues'} will be lost.`,
+      detail: 'Held queues only stay alive while the launcher is open.',
+      buttons: ['Close and lose them', 'Keep the launcher open'],
+    });
+    if (answer === 1) event.preventDefault();
+    else holder.dropAll();
+  });
   launcherWindow.loadFile(path.join(__dirname, '../renderer/launcher/index.html'));
 }
 
@@ -109,6 +124,7 @@ async function clearProfileData(ids) {
     const worker = async () => {
       while (next < ids.length) {
         const id = ids[next++];
+        holder.drop(id);
         if (manager.isOpen(id)) manager.close(id);
         const ses = session.fromPartition(`persist:pp-${id}`);
         await ses.clearStorageData();
@@ -155,16 +171,19 @@ function start() {
     onOpenLauncher: showLauncher,
   });
   launcher = new LaunchController({ store, manager, screen });
+  holder = new QueueHolder({ store, manager, screen });
+  launcher.isHeld = (id) => holder.isHeld(id);
+  holder.on('turn', () => { if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.flashFrame(true); });
   keeper = new SessionKeeper({ file: path.join(app.getPath('userData'), 'session.json'), manager, store });
   updates = new Updates({ app, store, shell });
 
   registerIpc({
-    store, manager, launcher, keeper, updates, getState, pushState, clearProfileData, shell, dialog,
+    store, manager, launcher, keeper, updates, holder, getState, pushState, clearProfileData, shell, dialog,
     getLauncherWindow: () => launcherWindow,
   });
-  for (const source of [store, manager, launcher, updates]) source.on(source === manager ? 'changed' : 'change', pushState);
+  for (const source of [store, manager, launcher, updates, holder]) source.on(source === manager ? 'changed' : 'change', pushState);
   launcher.on('change', () => {
-    if (!launcher.state.active && BaseWindow.getAllWindows().length === 0) app.quit();
+    if (!launcher.state.active && !holder.count && BaseWindow.getAllWindows().length === 0) app.quit();
   });
   manager.on('closed', pushState);
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, pushState);
@@ -182,7 +201,12 @@ function start() {
 
 // Closing the launcher leaves the browsers alone; the app ends when the last window is gone.
 // A launch still running counts as open: the person may close the launcher and the first browsers before the rest arrive.
-app.on('window-all-closed', () => { if (!launcher?.state.active) app.quit(); });
+app.on('window-all-closed', () => {
+  if (launcher?.state.active) return;
+  // Held queues have no window. If the launcher went while some were held, it comes back to show them.
+  if (holder?.count) { showLauncher(); return; }
+  app.quit();
+});
 app.on('before-quit', () => {
   if (!keeper) return;
   launcher.cancel();
