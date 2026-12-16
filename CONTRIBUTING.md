@@ -23,7 +23,7 @@ These are decisions, not gaps. Pull requests for them will be closed.
 You need Windows 10 or 11 (64-bit), Node.js 22 or newer and Git.
 
 ```powershell
-git clone https://github.com/crampas19/pokepings-launcher.git
+git clone https://github.com/capytesla/pokepings-launcher.git
 cd pokepings-launcher
 npm ci
 ```

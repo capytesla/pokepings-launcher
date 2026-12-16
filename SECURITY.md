@@ -17,11 +17,11 @@ Please do not open a public issue for a security problem.
 
 Report it privately through GitHub:
 
-1. Go to the [Security tab](https://github.com/crampas19/pokepings-launcher/security) of this repository.
+1. Go to the [Security tab](https://github.com/capytesla/pokepings-launcher/security) of this repository.
 2. Choose **Report a vulnerability**.
 3. Describe the problem.
 
-Or use this direct link: https://github.com/crampas19/pokepings-launcher/security/advisories/new
+Or use this direct link: https://github.com/capytesla/pokepings-launcher/security/advisories/new
 
 Please include:
 

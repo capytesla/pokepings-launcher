@@ -24,9 +24,9 @@
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.0"
   },
-  "homepage": "https://github.com/crampas19/pokepings-launcher",
+  "homepage": "https://github.com/capytesla/pokepings-launcher",
   "repository": {
     "type": "git",
-    "url": "https://github.com/crampas19/pokepings-launcher.git"
+    "url": "https://github.com/capytesla/pokepings-launcher.git"
   }
 }

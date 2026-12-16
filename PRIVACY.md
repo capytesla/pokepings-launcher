@@ -57,4 +57,4 @@ Each website has its own privacy policy for what it does with your visit.
 
 If a later version stores or sends anything else, this page and [CHANGELOG.md](CHANGELOG.md) will say so.
 
-Questions: [open an issue](https://github.com/crampas19/pokepings-launcher/issues).
+Questions: [open an issue](https://github.com/capytesla/pokepings-launcher/issues).
