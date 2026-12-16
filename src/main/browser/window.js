@@ -3,6 +3,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { BaseWindow, WebContentsView, Menu, clipboard, dialog, nativeImage, screen } = require('electron');
 const { resolveInput } = require('../url');
+const { isWatched, parseQueue, READ_PAGE } = require('../queue');
 
 const TAB_STRIP_HEIGHT = 40;
 const CHROME_HEIGHT = 84;
@@ -20,6 +21,8 @@ const SYMBOLS = '#a8a3bd';
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 const MAX_REOPEN = 25;
+const QUEUE_READ_MS = 2000;
+const QUEUE_WORLD = 1077; // an isolated world of its own, so waiting-room pages cannot see or change the reader
 const MAX_POPUPS = 10;
 const MAX_FAVICON_BYTES = 150_000;
 // Once pages in a window have opened this many tabs or popups within OPEN_WINDOW_MS, more are refused.
@@ -218,6 +221,9 @@ let nextTabId = 1;
  * Page: { wc, target, crashed, navigation, leaveQuietly }. Tabs add { id, view, favicon... }, popups add { win }.
  * Emits 'changed', 'focused' and 'closed'.
  */
+const sameQueue = (a, b) => (!a && !b) || Boolean(a && b && a.kind === b.kind && a.text === b.text && a.starts === b.starts
+  && Math.abs((a.endsAt ?? 0) - (b.endsAt ?? 0)) < 1500);
+
 class BrowserWindowView extends EventEmitter {
   /**
    * `mixed`: a window of tabs that each belong to their own profile (the "Tabs" layout). Then `profile` only names the
@@ -247,6 +253,8 @@ class BrowserWindowView extends EventEmitter {
     this.find = { open: false, text: '', matches: 0, active: 0 };
     this.stateTimer = null;
     this.uiCrashes = 0;
+    this.queueTimer = setInterval(() => this.readQueues(), QUEUE_READ_MS);
+    this.queueTimer.unref?.();
 
     const icon = profileIcon(profile.color);
     this.win = new BaseWindow({
@@ -304,6 +312,7 @@ class BrowserWindowView extends EventEmitter {
     this.closed = true;
     clearTimeout(this.stateTimer);
     clearTimeout(this.placeTimer);
+    clearInterval(this.queueTimer);
     for (const popup of this.popups) if (!popup.win.isDestroyed()) popup.win.destroy();
     for (const wc of [...this.tabs.map((t) => t.wc), this.ui]) if (alive(wc)) wc.close();
     this.popups.clear();
@@ -486,13 +495,43 @@ class BrowserWindowView extends EventEmitter {
     return isInternal(url) ? 'New tab' : parseUrl(url)?.host || url;
   }
 
+  /**
+   * Reads the wait shown on store waiting-room pages (see ../queue.js), for the launcher's tiles. Pages on any other
+   * site are never read.
+   */
+  readQueues() {
+    if (this.closed) return;
+    for (const page of this.tabs) {
+      if (!alive(page.wc) || page.crashed) continue;
+      if (!isWatched(this.urlOf(page))) {
+        if (page.queue) { page.queue = null; this.changed(); }
+        continue;
+      }
+      if (page.readingQueue) continue;
+      page.readingQueue = true;
+      page.wc.executeJavaScriptInIsolatedWorld(QUEUE_WORLD, [{ code: READ_PAGE }])
+        .then((text) => parseQueue(text), () => null)
+        .then((found) => {
+          page.readingQueue = false;
+          const queue = found?.kind === 'early' && found.seconds !== null
+            ? { kind: 'early', endsAt: Date.now() + found.seconds * 1000, starts: found.starts }
+            : found;
+          if (sameQueue(page.queue, queue) || this.closed) return;
+          page.queue = queue;
+          this.changed();
+        });
+    }
+  }
+
   /** The profile a page belongs to. Popups and tabs carry theirs; in a window of one profile it is the window's. */
   profileOf(page) { return page?.profile ?? this.profile; }
   sessionOf(page) { return page?.session ?? this.session; }
 
   getState() {
     const { active } = this;
-    const shown = (profile) => ({ id: profile.id, name: profile.name, color: profile.color });
+    // In a mixed window every browser has a number, its place in the launcher's list, to jump to it by.
+    const numbers = this.mixed ? new Map(this.store.profiles.map((p, i) => [p.id, i + 1])) : null;
+    const shown = (profile) => ({ id: profile.id, name: profile.name, color: profile.color, ...(numbers && { number: numbers.get(profile.id) ?? null }) });
     const history = active && alive(active.wc) ? active.wc.navigationHistory : null;
     const open = !this.closed && !this.win.isDestroyed();
     return {
@@ -503,6 +542,10 @@ class BrowserWindowView extends EventEmitter {
         loading: t.wc.isLoading(), audible: t.wc.isCurrentlyAudible(), muted: t.wc.isAudioMuted(),
         ...(this.mixed && { profile: shown(this.profileOf(t)) }),
       })),
+      ...(this.mixed && {
+        browsers: [...new Map(this.tabs.map((t) => [this.profileOf(t).id, this.profileOf(t)])).values()]
+          .map(shown).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity)),
+      }),
       activeId: active?.id ?? null,
       canGoBack: Boolean(history?.canGoBack()),
       canGoForward: Boolean(history?.canGoForward()),
@@ -537,6 +580,7 @@ class BrowserWindowView extends EventEmitter {
       title: active ? this.titleOf(active) : '',
       tabs: this.tabsOf(profileId).length,
       loading: Boolean(active && alive(active.wc) && active.wc.isLoading()),
+      queue: active?.queue ?? null,
     };
   }
 
@@ -1112,6 +1156,10 @@ const COMMANDS = {
   newTab: (w, { url }) => w.newTab(url || NEW_TAB),
   closeTab: (w, { id }) => w.closeTab(w.tabById(id)),
   selectTab: (w, { id }) => w.selectTab(w.tabById(id)),
+  selectProfile(w, { id }) {
+    const tab = w.mixed ? w.activeOf(id) : null;
+    if (tab) w.selectTab(tab);
+  },
   moveTab(w, { id, index }) {
     const tab = w.tabs.find((t) => t.id === id);
     if (!tab || !Number.isInteger(index)) return;

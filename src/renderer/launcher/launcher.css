@@ -197,6 +197,10 @@ body > .layout { grid-row: 4; }
 .tile[data-status="crashed"] .orb { border-color: var(--danger); background: var(--danger); }
 .tile[data-status="crashed"] .tile-title, .tile[data-error] .tile-title { color: var(--danger); }
 .tile[data-error] .tile-title { font-family: var(--font); font-size: 12px; }
+/* Waiting in a store's queue: the wait is the one thing on the tile worth reading. */
+.tile[data-queue] .tile-title { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile[data-queue="wait"] .tile-title { color: #ffb35c; }
+.tile[data-queue="early"] .tile-title { color: var(--lavender); }
 .tile[data-paused][data-status="idle"] .tile-name span { text-decoration: line-through; text-decoration-color: var(--dim); }
 
 /* The ping: one ring of the orb's yellow leaves the orb as the browser comes alive. */

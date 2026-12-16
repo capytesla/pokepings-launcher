@@ -87,6 +87,7 @@ const COMMANDS = {
   newTab: (p) => shape(p, { url: (v) => (isWebUrl(link(v)) ? v : refuse()) }),
   closeTab: (p) => need(shape(p, TAB), 'id'),
   selectTab: (p) => need(shape(p, TAB), 'id'),
+  selectProfile: (p) => need(shape(p, TAB), 'id'),
   moveTab: (p) => need(need(shape(p, { id: tabId, index: (v) => whole(v, 0, 10_000) }), 'id'), 'index'),
   navigate: (p) => need(shape(p, { input: link }), 'input'),
   toggleMute: (p) => need(shape(p, TAB), 'id'),

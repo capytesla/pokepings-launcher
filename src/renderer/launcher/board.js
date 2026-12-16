@@ -139,7 +139,27 @@
     return look;
   }
 
+  /** The wait a store's waiting room shows in this browser, if it is on one. */
+  function queueText(queue) {
+    if (queue?.kind === 'wait') return [`In queue: ${queue.text}`, `in the queue, estimated time to enter ${queue.text}`];
+    if (queue?.kind !== 'early') return null;
+    if (!Number.isFinite(queue.endsAt)) {
+      return queue.starts ? [`Queue opens at ${queue.starts}`, `queue opens at ${queue.starts}`] : ['Queue not open yet', 'queue not open yet'];
+    }
+    const left = Math.max(0, Math.round((queue.endsAt - Date.now()) / 1000));
+    if (!left) return ['Queue opening now', 'queue opening now'];
+    const h = Math.floor(left / 3600);
+    const m = Math.floor((left % 3600) / 60);
+    const s = String(left % 60).padStart(2, '0');
+    const clock = h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+    return [`Queue opens in ${clock}`, `queue opens in ${h ? `${h} hours ` : ''}${m} minutes ${Number(s)} seconds`];
+  }
+
   function describe(status, next, profile, browser, link) {
+    if (status === 'open' && browser.queue) {
+      const queue = queueText(browser.queue);
+      if (queue) return queue;
+    }
     switch (status) {
       case 'queued': return ['Waiting', 'waiting to open'];
       case 'opening': return ['Opening', 'opening'];
@@ -173,6 +193,7 @@
     attr(node, 'data-loading', loading ? '' : null);
     attr(node, 'data-error', tile.error ? '' : null);
     attr(node, 'data-paused', profile.paused ? '' : null);
+    attr(node, 'data-queue', status === 'open' && browser.queue ? browser.queue.kind : null);
     node.style.setProperty('--c', profile.color);
     const [, start, number] = /^(.*?)(\s*\d+)?$/s.exec(profile.name);
     text(tile.stem, start);
@@ -184,6 +205,11 @@
     show(tile.actions, isOpen(tile));
     if (tile === current) setReachable(tile, true);
   }
+
+  // A queue that has not opened yet counts down on its tile every second.
+  setInterval(() => {
+    if (Object.values(PP.state?.browsers ?? {}).some((b) => b?.queue?.kind === 'early')) PP.renderBoard();
+  }, 1000);
 
   PP.renderBoard = () => {
     const { state } = PP;

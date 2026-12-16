@@ -21,7 +21,117 @@ function renderProfile({ name, color }) {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
   document.documentElement.style.setProperty('--profile', color);
   $('profile').dataset.ink = inkOn(color);
+  $('jump').dataset.ink = inkOn(color);
 }
+
+/* ---------- go to browser (Tabs layout) ---------- */
+
+const jump = { box: $('jump'), input: $('jump-number'), of: $('jump-of'), shown: null, timer: 0, sent: 0, held: null };
+const numbered = () => (state?.browsers ?? []).filter((b) => Number.isInteger(b.number));
+
+function renderJump() {
+  jump.box.hidden = !state.mixed;
+  if (!state.mixed) return;
+  const list = numbered();
+  const current = state.profile.number;
+  jump.of.textContent = list.length ? `/ ${list.at(-1).number}` : '';
+  jump.box.title = state.profile.name;
+  // While typing or holding an arrow the box shows the user's number, not the one the window last reported.
+  if (document.activeElement !== jump.input && !jump.held) {
+    jump.shown = current;
+    jump.input.value = current ?? '';
+  }
+}
+
+function goTo(number, { quiet = false } = {}) {
+  const target = numbered().find((b) => b.number === number);
+  if (!target) return false;
+  jump.shown = number;
+  jump.input.value = number;
+  if (!quiet && target.id !== state.profile.id) run('selectProfile', { id: target.id });
+  return true;
+}
+
+/** The next browser up or down from `from` that is in this window, wrapping round at the ends. */
+function stepFrom(from, direction) {
+  const list = numbered().map((b) => b.number);
+  if (!list.length) return null;
+  if (direction > 0) return list.find((n) => n > from) ?? list[0];
+  return list.findLast((n) => n < from) ?? list.at(-1);
+}
+
+function wrong() {
+  const label = jump.input.parentElement;
+  delete label.dataset.wrong;
+  void label.offsetWidth; // restart the shake
+  label.dataset.wrong = '';
+  setTimeout(() => { delete label.dataset.wrong; }, 600);
+}
+
+jump.input.addEventListener('focus', () => jump.input.select());
+jump.input.addEventListener('beforeinput', (e) => {
+  if (e.data && /\D/.test(e.data)) e.preventDefault();
+});
+jump.input.addEventListener('keydown', (e) => {
+  if (composing(e)) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const number = Number(jump.input.value);
+    if (!jump.input.value || !goTo(number)) { wrong(); jump.input.select(); return; }
+    jump.input.select();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    jump.input.value = state.profile.number ?? '';
+    jump.input.blur();
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const next = stepFrom(jump.shown ?? state.profile.number ?? 0, e.key === 'ArrowUp' ? 1 : -1);
+    if (next !== null) { goTo(next); jump.input.select(); }
+  }
+});
+jump.input.addEventListener('blur', () => { jump.input.value = state?.profile.number ?? ''; });
+
+// Holding an arrow repeats, faster the longer it is held. The window switches at most every 60 ms while held,
+// and always to the last number on release.
+function hold(button, direction) {
+  const step = (quiet) => {
+    const next = stepFrom(jump.shown ?? state.profile.number ?? 0, direction);
+    if (next === null) return;
+    const now = performance.now();
+    goTo(next, { quiet: quiet && now - jump.sent < 60 });
+    if (!quiet || now - jump.sent >= 60) jump.sent = now;
+  };
+  const release = () => {
+    if (jump.held !== button) return;
+    clearTimeout(jump.timer);
+    delete button.dataset.held;
+    jump.held = null;
+    if (jump.shown !== state.profile.number) goTo(jump.shown);
+  };
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    try { button.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+    jump.held = button;
+    button.dataset.held = '';
+    step(false);
+    const started = performance.now();
+    const again = () => {
+      const heldFor = performance.now() - started;
+      step(true);
+      jump.timer = setTimeout(again, heldFor > 2500 ? 25 : heldFor > 1200 ? 60 : 130);
+    };
+    jump.timer = setTimeout(again, 380);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, release);
+  button.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    const next = stepFrom(jump.shown ?? state.profile.number ?? 0, direction);
+    if (next !== null) goTo(next);
+  });
+}
+hold($('jump-prev'), -1);
+hold($('jump-next'), 1);
 
 /* ---------- tabs ---------- */
 
@@ -405,6 +515,7 @@ function render(next) {
   document.body.classList.toggle('fullscreen', Boolean(state.fullscreen));
   document.body.classList.toggle('mixed', Boolean(state.mixed));
   renderProfile(state.profile);
+  renderJump();
   renderTabs();
   renderAddress();
   renderFind(state.find);

@@ -23,6 +23,14 @@ async function startSite({ port = 0 } = {}) {
           { 'set-cookie': `visitor=${id}; Max-Age=86400; Path=/` });
       }
       case 'page': return send(html(`Page ${name}`));
+      case 'queue': { // a store waiting room, in the shape the launcher reads its wait from
+        const text = url.searchParams.get('text') ?? '20 minutes';
+        const seconds = Number(url.searchParams.get('seconds') ?? 90);
+        const pad = (n) => String(n).padStart(2, '0');
+        return send(name === 'early'
+          ? html("You're early!", `<p>The event will begin at: 3:24 PM PST</p><div>${pad(Math.floor(seconds / 60))} Minutes ${pad(seconds % 60)} Seconds</div>`)
+          : html('Virtual queue', `<p><b>Estimated time to enter:</b> <span>${text.replace(/[<&]/g, '')}</span></p>`));
+      }
       case 'slow': return void setTimeout(() => send(html('Slow page')), Number(url.searchParams.get('ms') || 3000));
       case 'popup': return send(html('Popup page',
         '<a id="blank" target="_blank" href="/visit/blank">new tab</a><button id="open" onclick="window.open(\'/visit/opened\')">open</button>'));
