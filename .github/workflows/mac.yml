@@ -25,6 +25,15 @@ jobs:
       - run: npm test
       - name: Build the Mac app (dmg and zip, Apple silicon and Intel)
         run: npx electron-builder --mac --publish never
+      # Plain names: -Mac for Apple silicon, -Mac-Intel for Intel. latest-mac.yml is changed to match.
+      - name: Name the files -Mac and -Mac-Intel
+        run: |
+          cd dist
+          for f in PokePings-Launcher-*; do
+            n=$(echo "$f" | sed -e 's/-arm64-mac\.zip$/-Mac.zip/' -e 's/-x64-mac\.zip$/-Mac-Intel.zip/' -e 's/-arm64\.dmg$/-Mac.dmg/' -e 's/-x64\.dmg$/-Mac-Intel.dmg/')
+            [ "$n" != "$f" ] && mv "$f" "$n" && sed -i '' "s/$f/$n/g" latest-mac.yml
+          done
+          ls
       # The Mac app's update check reads latest-mac.yml from the release; without it, it never hears of a new version.
       - name: The update file is there
         run: test -f dist/latest-mac.yml && cat dist/latest-mac.yml
@@ -34,6 +43,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            dist/PokePings-Launcher-*.dmg
-            dist/PokePings-Launcher-*-mac.zip
+            dist/PokePings-Launcher-*-Mac*.dmg
+            dist/PokePings-Launcher-*-Mac*.zip
             dist/latest-mac.yml
