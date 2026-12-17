@@ -101,3 +101,23 @@ scenario("the waiting room's progress bar shows on the tile, with the hot dog", 
   state = await app.untilState('held keeps its progress', (s) => s.browsers[id]?.status === 'held' && s.browsers[id].queue?.progress === 37);
   await until('bar on the held tile', tile, (t) => t && !t.hidden && t.p === '37%');
 });
+
+scenario('the launcher panel runs the batches: Start, the batch message, Done', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0, count: 2 });
+  const page = await app.launcher();
+  await page.fill('#link', site.url('/queue/wait?text=5%20minutes'));
+  await page.fill('#hold-size', '1');
+  await page.click('#hold-go');
+  await page.waitForSelector('#hold-run:not([hidden])');
+  await until('the batch message', () => page.textContent('#hold-say'), (t) => /Solve all captchas in the 1 window/.test(t));
+  assert.equal(await page.textContent('#hold-step'), 'Batch 1 of 2');
+  await until('Done can be pressed', () => page.isEnabled('#hold-done'));
+  await page.click('#hold-done');
+  await until('batch 2', () => page.textContent('#hold-step'), (t) => t === 'Batch 2 of 2');
+  await until('Done can be pressed again', () => page.isEnabled('#hold-done'));
+  await page.click('#hold-done');
+  await page.waitForSelector('#hold-run[hidden]', { state: 'attached' });
+  await until('two held', () => page.textContent('#hold-count'), (t) => t.startsWith('2 queues held'));
+  assert.equal(await page.isVisible('#hold-go'), true);
+});

@@ -55,9 +55,6 @@
     PP.attempt(() => PP.api.dropAllHeld(), error);
   });
 
-  const before = PP.render;
-  PP.render = () => {
-    before();
-    if (PP.state) render();
-  };
+  // launcher.js calls this from PP.render, which it defines after this file has loaded.
+  PP.renderHold = render;
 })();
