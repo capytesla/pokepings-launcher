@@ -33,10 +33,26 @@ test('anything else is not a queue', () => {
   }
 });
 
+test("the waiting room's robot check is told apart from the queue", () => {
+  assert.deepEqual(parseQueue("I'm not a robot"), { kind: 'check' });
+  assert.deepEqual(parseQueue('Please verify you are human'), { kind: 'check' });
+  assert.deepEqual(parseQueue("I'm not a robot\nEstimated time to enter: 5 minutes"), { kind: 'wait', text: '5 minutes' });
+});
+
 test('a waiting room that lets the browser in says so', () => {
   assert.deepEqual(parseQueue("It's your turn!\nYou have 10 minutes to complete your purchase."), { kind: 'turn' });
   assert.deepEqual(parseQueue('It’s your turn'), { kind: 'turn' });
   // Still waiting: the queue page talks about the turn that is coming.
   const waiting = "You are now in line. When it's your turn, you'll have 10 minutes to complete your purchase.\nEstimated time to enter: 20 minutes";
   assert.deepEqual(parseQueue(waiting), { kind: 'wait', text: '20 minutes' });
+});
+
+test("the waiting room's progress bar comes with the wait", () => {
+  const { readQueue } = require('../../src/main/queue');
+  assert.deepEqual(readQueue({ text: 'Estimated time to enter: 20 minutes', progress: 9 }), { kind: 'wait', text: '20 minutes', progress: 9 });
+  assert.deepEqual(readQueue({ text: 'Estimated time to enter: 20 minutes', progress: 140 }).progress, 100);
+  assert.deepEqual(readQueue({ text: 'Estimated time to enter: 20 minutes', progress: null }), { kind: 'wait', text: '20 minutes' });
+  assert.deepEqual(readQueue({ text: "I'm not a robot", progress: 5 }), { kind: 'check' });
+  assert.deepEqual(readQueue('Estimated time to enter: 3 minutes'), { kind: 'wait', text: '3 minutes' });
+  assert.equal(readQueue(null), null);
 });

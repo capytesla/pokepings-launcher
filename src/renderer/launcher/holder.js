@@ -20,7 +20,9 @@
       text($('hold-step'), `Batch ${batch.batch} of ${batch.batches}`);
       text($('hold-say'), batch.opening
         ? `Opening ${plural(batch.current.length, 'browser', 'browsers')}…`
-        : `Solve all captchas in the ${plural(batch.current.length, 'window', 'windows')}, then press Done.`);
+        : batch.unsolved
+          ? `${batch.unsolved} of ${batch.current.length} still ${batch.unsolved === 1 ? 'shows' : 'show'} the captcha. Done holds the solved ones and keeps the rest open.`
+          : `Solve all captchas in the ${plural(batch.current.length, 'window', 'windows')}, then press Done.`);
       $('hold-done').disabled = busy || batch.opening;
       text($('hold-done').lastChild, batch.batch < batch.batches ? 'Done, open the next ones' : 'Done');
     }

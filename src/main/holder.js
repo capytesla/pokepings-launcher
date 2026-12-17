@@ -10,7 +10,7 @@
  * Nothing on the pages is clicked, filled in or sent. The only thing read is their visible text (see ./queue.js).
  */
 const { EventEmitter } = require('node:events');
-const { isWatched, parseQueue, READ_PAGE } = require('./queue');
+const { isWatched, readQueue, READ_PAGE } = require('./queue');
 const { layout } = require('./layout');
 const { resolveLink } = require('./url');
 const { isAllowedFromPage } = require('./browser/window');
@@ -94,7 +94,7 @@ class QueueHolder extends EventEmitter {
     }
     entry.reading = true;
     entry.wc.executeJavaScriptInIsolatedWorld(QUEUE_WORLD, [{ code: READ_PAGE }])
-      .then((text) => parseQueue(text), () => null)
+      .then((result) => readQueue(result), () => null)
       .then((found) => {
         entry.reading = false;
         if (this.held.get(entry.id) !== entry) return;
@@ -168,6 +168,7 @@ class QueueHolder extends EventEmitter {
     return {
       active: !run.finished, total: run.total, size: run.size, batch: run.batch, batches: Math.ceil(run.total / run.size),
       held: run.heldIds.filter((id) => this.held.has(id)).length, current: [...run.current], opening: run.opening, url: run.url,
+      unsolved: run.current.filter((id) => this.onCheck(id)).length, carried: run.carried,
     };
   }
 
@@ -190,16 +191,22 @@ class QueueHolder extends EventEmitter {
     if (displayId !== undefined) this.store.updateSettings({ displayId });
     this.run = {
       url: link, total: profiles.length, size, displayId: displayId ?? this.store.settings.displayId,
-      queue: profiles.map((p) => p.id), current: [], heldIds: [], batch: 0, opening: false, finished: false, stopped: false,
+      queue: profiles.map((p) => p.id), current: [], heldIds: [], batch: 0, opening: false, finished: false, stopped: false, carried: 0,
     };
     await this.openNext();
   }
 
-  async openNext() {
+  /** True while the profile's open page still shows the waiting room's robot check. */
+  onCheck(id) { return this.manager.isOpen(id) && this.manager.status(id)?.queue?.kind === 'check'; }
+
+  /** Browsers still on the robot check stay on screen and count towards the next batch. */
+  async openNext(carried = []) {
     const run = this.run;
-    const ids = run.queue.splice(0, run.size);
+    const fresh = run.queue.splice(0, Math.max(0, run.size - carried.length));
+    const ids = [...carried, ...fresh];
+    run.carried = carried.length;
     if (!ids.length) { this.finish(); return; }
-    run.batch++;
+    if (fresh.length) run.batch++;
     run.current = ids;
     run.opening = true;
     this.emit('change');
@@ -211,6 +218,10 @@ class QueueHolder extends EventEmitter {
       if (!profile) continue;
       const { maximized, ...bounds } = slots[i];
       try {
+        if (carried.includes(id)) {
+          if (this.manager.isOpen(id)) this.manager.place(id, slots[i]);
+          continue;
+        }
         if (this.manager.isOpen(id)) {
           this.manager.navigate(id, resolveLink(profile.link || run.url));
           this.manager.place(id, slots[i]);
@@ -220,7 +231,7 @@ class QueueHolder extends EventEmitter {
       } catch (error) {
         console.error(`Batch could not open ${id}:`, error);
       }
-      if (i < ids.length - 1 && delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (i < ids.length - 1 && delayMs && !carried.includes(id)) await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
     run.opening = false;
     this.emit('change');
@@ -231,11 +242,13 @@ class QueueHolder extends EventEmitter {
   async done() {
     const run = this.run;
     if (!run || run.finished || run.opening) return;
-    for (const id of run.current) if (this.hold(id)) run.heldIds.push(id);
+    // A page still on the robot check has no place in line yet, so holding it would hold nothing. It stays open.
+    const unsolved = run.current.filter((id) => this.onCheck(id));
+    for (const id of run.current) if (!unsolved.includes(id) && this.hold(id)) run.heldIds.push(id);
     run.current = [];
     this.emit('change');
     if (run.stopped) { this.finish(); return; }
-    await this.openNext();
+    await this.openNext(unsolved);
   }
 
   /** No more batches open. The batch on screen stays open, and nothing held is touched. */

@@ -24,13 +24,28 @@ function isWatched(url) {
   return STORES.some((store) => host === store || host.endsWith(`.${store}`));
 }
 
-// Runs in an isolated world, so the page's own scripts cannot change what it sees. Returns text only.
+// Runs in an isolated world, so the page's own scripts cannot change what it sees. Returns the visible text, and
+// how far along the waiting room's own progress bar is (Costco's runs a hot dog along it), as the bar reports it.
 const READ_PAGE = `(() => {
   const body = document.body;
-  if (!body) return '';
+  if (!body) return { text: '', progress: null };
   const text = body.innerText || body.textContent || '';
-  return text.length > 6000 ? text.slice(0, 6000) : text;
+  const bar = document.querySelector('#MainPart_divProgressbar[aria-valuenow], [role="progressbar"][aria-valuenow]');
+  const fill = document.querySelector('#MainPart_divProgressbar_Progress');
+  let progress = bar ? Number(bar.getAttribute('aria-valuenow')) : NaN;
+  if (!Number.isFinite(progress) && fill) progress = parseFloat(fill.style.width);
+  return { text: text.length > 6000 ? text.slice(0, 6000) : text, progress: Number.isFinite(progress) ? progress : null };
 })()`;
+
+/** parseQueue for what READ_PAGE returns. A queue that is waiting also carries its progress, 0 to 100, if shown. */
+function readQueue(result) {
+  const raw = typeof result === 'string' ? result : result?.text;
+  const found = parseQueue(raw);
+  const progress = typeof result?.progress === 'number' && Number.isFinite(result.progress)
+    ? Math.round(Math.max(0, Math.min(100, result.progress))) : null;
+  if (found?.kind === 'wait' && progress !== null) found.progress = progress;
+  return found;
+}
 
 const clean = (value) => value.replace(/\s+/g, ' ').trim();
 
@@ -39,10 +54,15 @@ const clean = (value) => value.replace(/\s+/g, ' ').trim();
  * 'wait': in the queue; text is the site's own estimate, such as "20 minutes" or "more than an hour".
  * 'early': the queue has not started; seconds until it does.
  * 'turn': the queue has let this browser in.
+ * 'check': the waiting room asks the person to prove they are not a robot first.
  */
 function parseQueue(raw) {
   if (typeof raw !== 'string' || !raw) return null;
   const text = raw.replace(/\r/g, '');
+
+  // The waiting room's robot check, before it gives the browser a place in line. Only the person answers it.
+  if (/i['’]?m not a robot|verify (?:that )?you are (?:a )?human|confirm you are human/i.test(text)
+    && !/estimated time to enter/i.test(text)) return { kind: 'check' };
 
   // Let in: the waiting room says so before it sends the browser on to the store.
   if (/\bit['’]?s your turn\b|you['’]?re (?:now )?being redirected|you have \d+ minutes to complete your purchase/i.test(text)
@@ -68,4 +88,4 @@ function parseQueue(raw) {
   return null;
 }
 
-module.exports = { isWatched, parseQueue, READ_PAGE };
+module.exports = { isWatched, parseQueue, readQueue, READ_PAGE };

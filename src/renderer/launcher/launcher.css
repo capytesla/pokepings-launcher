@@ -529,3 +529,10 @@ dialog[open] { animation: rise .16s var(--ease); }
 .tile[data-turn] { border-color: var(--ping); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ping) 55%, transparent); }
 .tile[data-turn] .tile-title { color: var(--ping) !important; }
 .tile[data-turn] .orb { border-style: solid; border-color: var(--ping); background: var(--ping); }
+.tile[data-queue="check"] .tile-title { color: #ff8f8f; }
+
+/* The queue's progress, with the hot dog that Costco's waiting room runs along its bar. */
+.glizzy { position: relative; display: block; height: 6px; margin: 4px 9px 2px 0; border-radius: 3px; background: rgba(255, 255, 255, .12); }
+.glizzy-fill { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: 3px; background: linear-gradient(90deg, #005dab, #3d8bfd); transition: width .8s ease; }
+.glizzy-dog { position: absolute; top: 50%; left: var(--p, 0%); translate: -50% -50%; font-size: 15px; line-height: 1; transition: left .8s ease; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .5)); }
+.board[data-size="s"] .glizzy-dog { font-size: 12px; }

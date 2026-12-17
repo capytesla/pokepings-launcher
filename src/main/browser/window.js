@@ -3,7 +3,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { BaseWindow, WebContentsView, Menu, clipboard, dialog, nativeImage, screen } = require('electron');
 const { resolveInput } = require('../url');
-const { isWatched, parseQueue, READ_PAGE } = require('../queue');
+const { isWatched, readQueue, READ_PAGE } = require('../queue');
 
 const TAB_STRIP_HEIGHT = 40;
 const CHROME_HEIGHT = 84;
@@ -221,7 +221,7 @@ let nextTabId = 1;
  * Page: { wc, target, crashed, navigation, leaveQuietly }. Tabs add { id, view, favicon... }, popups add { win }.
  * Emits 'changed', 'focused' and 'closed'.
  */
-const sameQueue = (a, b) => (!a && !b) || Boolean(a && b && a.kind === b.kind && a.text === b.text && a.starts === b.starts
+const sameQueue = (a, b) => (!a && !b) || Boolean(a && b && a.kind === b.kind && a.text === b.text && a.starts === b.starts && a.progress === b.progress
   && Math.abs((a.endsAt ?? 0) - (b.endsAt ?? 0)) < 1500);
 
 class BrowserWindowView extends EventEmitter {
@@ -512,7 +512,7 @@ class BrowserWindowView extends EventEmitter {
       if (page.readingQueue) continue;
       page.readingQueue = true;
       page.wc.executeJavaScriptInIsolatedWorld(QUEUE_WORLD, [{ code: READ_PAGE }])
-        .then((text) => parseQueue(text), () => null)
+        .then((result) => readQueue(result), () => null)
         .then((found) => {
           page.readingQueue = false;
           const queue = found?.kind === 'early' && found.seconds !== null

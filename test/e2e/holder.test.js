@@ -64,3 +64,40 @@ scenario('a held queue that lets the browser in says so', async ({ start, site }
   await app.call('batchDone');
   await app.untilState('let in', (s) => Object.values(s.browsers).some((b) => b.status === 'held' && b.turn), 20_000);
 });
+
+scenario('Done holds only the browsers past the robot check; the rest stay open into the next batch', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('startBatch', { url: site.url('/check/q'), total: 3, size: 2, displayId: null });
+  let state = await app.untilState('both on the robot check', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 2
+    && s.batch.current.every((id) => s.browsers[id]?.queue?.kind === 'check'));
+  const [solved, unsolved] = state.batch.current;
+  assert.equal(state.batch.unsolved, 2);
+  // The person solves one of them.
+  const wins = await app.browsers();
+  const win = wins.find((w) => w.profileId === solved);
+  await app.js(win.tabs[0].wc, `document.getElementById('solve').click()`);
+  await app.untilState('one in line', (s) => s.browsers[solved]?.queue?.kind === 'wait');
+  await app.call('batchDone');
+  state = await app.untilState('solved held, unsolved carried with one new', (s) => !s.batch.opening && s.batch.current.length === 2
+    && s.browsers[solved]?.status === 'held' && s.browsers[unsolved]?.status === 'open');
+  assert.ok(state.batch.current.includes(unsolved));
+  assert.equal(state.batch.batch, 2);
+  assert.equal(state.batch.carried, 1);
+});
+
+scenario("the waiting room's progress bar shows on the tile, with the hot dog", async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('startBatch', { url: site.url('/queue/wait?text=20%20minutes&progress=37'), total: 1, size: 1, displayId: null });
+  let state = await app.untilState('progress read', (s) => Object.values(s.browsers).some((b) => b.queue?.progress === 37));
+  const [id] = state.batch.current;
+  const tile = async () => (await app.launcher()).evaluate(() => {
+    const bar = document.querySelector('.tile .glizzy');
+    return bar && { hidden: bar.hidden, p: bar.style.getPropertyValue('--p'), dog: bar.querySelector('.glizzy-dog').textContent };
+  });
+  await until('bar on the open tile', tile, (t) => t && !t.hidden && t.p === '37%' && t.dog === '\u{1F32D}');
+  await app.call('batchDone');
+  state = await app.untilState('held keeps its progress', (s) => s.browsers[id]?.status === 'held' && s.browsers[id].queue?.progress === 37);
+  await until('bar on the held tile', tile, (t) => t && !t.hidden && t.p === '37%');
+});

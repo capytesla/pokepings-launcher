@@ -29,8 +29,11 @@ async function startSite({ port = 0 } = {}) {
         const pad = (n) => String(n).padStart(2, '0');
         return send(name === 'early'
           ? html("You're early!", `<p>The event will begin at: 3:24 PM PST</p><div>${pad(Math.floor(seconds / 60))} Minutes ${pad(seconds % 60)} Seconds</div>`)
-          : html('Virtual queue', `<p><b>Estimated time to enter:</b> <span>${text.replace(/[<&]/g, '')}</span></p>`));
+          : html('Virtual queue', `<p><b>Estimated time to enter:</b> <span>${text.replace(/[<&]/g, '')}</span></p>${url.searchParams.has('progress')
+            ? `<div id="MainPart_divProgressbar" role="progressbar" aria-valuenow="${Number(url.searchParams.get('progress'))}"><div id="MainPart_divProgressbar_Progress" style="width: ${Number(url.searchParams.get('progress'))}%"></div></div>` : ''}`));
       }
+      case 'check': // a robot check that the person answers with a click, then a waiting room
+        return send(html('Costco', `<p id="say">I'm not a robot</p><button id="solve" onclick="document.body.innerHTML='<p><b>Estimated time to enter:</b> 9 minutes</p>'">solve</button>`));
       case 'live': { // a waiting room that counts itself down in the page, then lets the browser in
         const after = Number(url.searchParams.get('after') ?? 6);
         return send(html('Virtual queue', `<p><b>Estimated time to enter:</b> <span id="left"></span></p><script>

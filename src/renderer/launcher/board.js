@@ -21,9 +21,13 @@
     const name = el('span', { className: 'tile-name' }, stem, tail);
     const title = el('span', { className: 'tile-title' });
     const meta = el('span', { className: 'tile-meta' });
+    // The waiting room's own progress bar, with Costco's hot dog running along it.
+    const dog = el('span', { className: 'glizzy-dog', textContent: '\u{1F32D}' });
+    const fill = el('span', { className: 'glizzy-fill' });
+    const glizzy = el('span', { className: 'glizzy', hidden: true }, fill, dog);
     const main = el('button', { type: 'button', className: 'tile-main', tabIndex: -1 },
       el('span', { className: 'tile-strip' }, name, el('span', { className: 'orb' })),
-      el('span', { className: 'tile-page' }, title, meta));
+      el('span', { className: 'tile-page' }, title, glizzy, meta));
     const front = PP.iconButton('front', 'Bring to front', { tabIndex: -1 });
     const reload = PP.iconButton('reload', 'Reload', { tabIndex: -1 });
     const close = PP.iconButton('close', 'Close', { tabIndex: -1 });
@@ -31,7 +35,7 @@
     const out = PP.iconButton('out', 'Open the queue link in your own browser', { tabIndex: -1 });
     const actions = el('span', { className: 'tile-actions' }, copy, out, front, reload, close);
     const node = el('li', { className: 'tile' }, main, el('span', { className: 'ping' }), actions);
-    const tile = { node, main, name, stem, tail, title, meta, actions, buttons: [copy, out, front, reload, close], copy, out, front, reload, close, key: null, seen: '', status: 'idle', error: '' };
+    const tile = { node, main, name, stem, tail, title, meta, actions, buttons: [copy, out, front, reload, close], glizzy, copy, out, front, reload, close, key: null, seen: '', status: 'idle', error: '' };
 
     main.addEventListener('click', () => activate(tile));
     main.addEventListener('focus', () => makeCurrent(tile));
@@ -152,6 +156,8 @@
 
   /** The wait a store's waiting room shows in this browser, if it is on one. */
   function queueText(queue) {
+    if (queue?.kind === 'check') return ['Solve the captcha', 'waiting for you to solve the captcha'];
+    if (queue?.kind === 'turn') return ['Let in!', 'let in by the queue'];
     if (queue?.kind === 'wait') return [`In queue: ${queue.text}`, `in the queue, estimated time to enter ${queue.text}`];
     if (queue?.kind !== 'early') return null;
     if (!Number.isFinite(queue.endsAt)) {
@@ -205,7 +211,8 @@
     const loading = status === 'open' && browser.loading;
     tile.ghost = ghost;
 
-    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error, browser?.turn].join('\n');
+    const progress = (status === 'open' || status === 'held') && Number.isFinite(browser.queue?.progress) ? browser.queue.progress : null;
+    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error, browser?.turn, progress].join('\n');
     if (seen === tile.seen) return;
     tile.seen = seen;
 
@@ -222,6 +229,11 @@
     attr(node, 'data-turn', status === 'held' && browser.turn ? '' : null);
     if (status === 'held' && browser.turn && !tile.turned && !firstRender) node.classList.add('pinging');
     tile.turned = status === 'held' && browser.turn;
+    show(tile.glizzy, progress !== null);
+    if (progress !== null) {
+      tile.glizzy.style.setProperty('--p', `${progress}%`);
+      attr(tile.glizzy, 'title', `${progress}% through the queue`);
+    }
     show(tile.copy, status === 'held');
     show(tile.out, status === 'held');
     show(tile.reload, status !== 'held');
@@ -235,7 +247,7 @@
     text(tile.tail, number ?? '');
     text(tile.title, shown);
     text(tile.meta, tabs);
-    attr(tile.main, 'aria-label', `${profile.name}, ${spoken}${tabs ? `, ${tabs}` : ''}`);
+    attr(tile.main, 'aria-label', `${profile.name}, ${spoken}${progress !== null ? `, ${progress} percent through` : ''}${tabs ? `, ${tabs}` : ''}`);
     attr(tile.main, 'title', shown ? `${profile.name}\n${shown}` : profile.name);
     show(tile.actions, isOpen(tile));
     if (tile === current) setReachable(tile, true);
