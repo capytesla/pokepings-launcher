@@ -228,3 +228,23 @@ scenario('Clear all cookies empties every browser but the held ones', async ({ s
   assert.equal(await jar(ids[0]), 1, 'the held queue keeps its cookies');
   for (const id of ids.slice(1)) assert.equal(await jar(id), 0);
 });
+
+scenario('closing a queue window by hand holds it again instead of losing it', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('launch', { url: site.url('/live/q?after=600'), count: 1, layout: 'stack', displayId: null });
+  const [win] = await until('one window', () => app.browsers(), (l) => l.length === 1);
+  const id = Object.keys((await app.state()).browsers)[0];
+  await app.untilState('in line', (s) => s.browsers[id]?.queue?.kind === 'wait');
+  const [tab] = (await app.uiState(win)).tabs;
+  await app.command(win, 'closeTab', { id: tab.id }).catch(() => {}); // the tab's X
+  await app.untilState('held, not closed', (s) => s.browsers[id]?.status === 'held');
+  // Shown again from holding, then closed with the window's X: held again.
+  await app.call('showHeld', id);
+  await app.untilState('open again', (s) => s.browsers[id]?.status === 'open');
+  await app.main(({ BaseWindow }) => BaseWindow.getAllWindows().find((w) => /Browser/.test(w.getTitle()))?.close());
+  await app.untilState('held again', (s) => s.browsers[id]?.status === 'held');
+  // The launcher's own close still ends it for good.
+  await app.call('dropHeld', id);
+  await app.untilState('gone', (s) => s.browsers[id]?.status !== 'held');
+});

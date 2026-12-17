@@ -1,11 +1,14 @@
 'use strict';
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { BaseWindow, WebContentsView, Menu, clipboard, dialog, nativeImage, screen } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, clipboard, dialog, nativeImage, screen } = require('electron');
 const { resolveInput } = require('../url');
 const { isWatched, readQueue, READ_PAGE } = require('../queue');
 
 const TAB_STRIP_HEIGHT = 40;
+// Quitting closes every window for good; only the person closing one holds its queues.
+let quitting = false;
+app?.on?.('before-quit', () => { quitting = true; });
 const CHROME_HEIGHT = 84;
 const MIN_WIDTH = 400;
 const MIN_HEIGHT = 300;
@@ -305,7 +308,29 @@ class BrowserWindowView extends EventEmitter {
       if (command === 'browser-backward') this.run('back');
       if (command === 'browser-forward') this.run('forward');
     });
+    // The person closing a window that has a queue in it: that queue goes back to being held, not lost.
+    win.on('close', (event) => {
+      if (this.closingByApp || this.closed || quitting) return;
+      const keep = this.tabs.filter((t) => this.keepable(t));
+      if (!keep.length) return;
+      event.preventDefault();
+      this.closeByPerson(keep);
+    });
     win.on('closed', () => this.dispose());
+  }
+
+  /** A page in a store's queue, or one taken back out of holding: closing it by hand holds it again. */
+  keepable(tab) {
+    return Boolean(this.batch?.hold) && alive(tab.wc) && !tab.crashed
+      && (tab.fromHold || ['wait', 'early', 'turn'].includes(tab.queue?.kind));
+  }
+
+  /** What the person closes: queue pages go back to holding, the rest closes as usual. */
+  closeByPerson(tabs) {
+    const keep = tabs.filter((t) => this.keepable(t));
+    const shut = tabs.filter((t) => !keep.includes(t));
+    for (const tab of keep) if (!this.closed) this.batch.hold(this.profileOf(tab).id, tab);
+    for (const tab of shut) if (!this.closed) this.closeTab(tab);
   }
 
   /** BaseWindow leaves its views' web contents running, so every one of them is ended here. */
@@ -381,7 +406,11 @@ class BrowserWindowView extends EventEmitter {
     return true;
   }
 
-  close() { if (!this.closed && !this.win.isDestroyed()) this.win.close(); }
+  close() {
+    if (this.closed || this.win.isDestroyed()) return;
+    this.closingByApp = true;
+    this.win.close();
+  }
 
   focus() {
     if (this.closed) return;
@@ -678,6 +707,7 @@ class BrowserWindowView extends EventEmitter {
     this.wirePage(tab, () => !this.closed && this.tabs.includes(tab));
     this.wireTab(tab);
     if (page) {
+      tab.fromHold = true;
       // The old window's listeners stay on these web contents but do nothing; these are the ones it answers to now.
       view.webContents.setBackgroundThrottling(true);
       view.webContents.setAudioMuted(false);
@@ -1164,7 +1194,7 @@ class BrowserWindowView extends EventEmitter {
   tabMenu(tab) {
     const others = this.tabs.filter((t) => t !== tab);
     const right = this.tabs.slice(this.tabs.indexOf(tab) + 1);
-    const closeEach = (tabs) => () => { for (const t of tabs) if (!this.closed) this.closeTab(t); };
+    const closeEach = (tabs) => () => this.closeByPerson(tabs);
     return [
       this.item('Reload', 'reload', { id: tab.id }),
       this.item('Duplicate', 'duplicateTab', { id: tab.id }),
@@ -1200,7 +1230,7 @@ class BrowserWindowView extends EventEmitter {
 // Each runs with an open window `w` that has an active tab.
 const COMMANDS = {
   newTab: (w, { url }) => w.newTab(url || NEW_TAB),
-  closeTab: (w, { id }) => w.closeTab(w.tabById(id)),
+  closeTab: (w, { id }) => { const tab = w.tabById(id); if (tab) w.closeByPerson([tab]); },
   selectTab: (w, { id }) => w.selectTab(w.tabById(id)),
   selectProfile(w, { id }) {
     const tab = w.mixed ? w.activeOf(id) : null;
@@ -1256,7 +1286,7 @@ const COMMANDS = {
     else w.win.setFullScreen(!w.win.isFullScreen());
   },
   devTools: (w) => w.active.wc.toggleDevTools(),
-  closeWindow: (w) => w.close(),
+  closeWindow: (w) => { const keep = w.tabs.filter((t) => w.keepable(t)); if (keep.length) w.closeByPerson(keep); w.close(); },
   batchDone: (w) => w.batch?.done(),
   holdTab(w, { id }) {
     const tab = w.tabById(id);
