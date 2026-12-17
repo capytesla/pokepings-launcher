@@ -56,3 +56,10 @@ test("the waiting room's progress bar comes with the wait", () => {
   assert.deepEqual(readQueue('Estimated time to enter: 3 minutes'), { kind: 'wait', text: '3 minutes' });
   assert.equal(readQueue(null), null);
 });
+
+test("Costco's early page counts as solved even with the robot check's text still in it", () => {
+  const early = 'You’re early! The queue for this product will begin soon. The event will begin at: 6:52 PM PST\n24 Minutes 58 Seconds\nQueue ID: 4d3d68fe-e301-4e50-a573-e7908d83d6f3';
+  assert.equal(parseQueue(early + "\nI'm not a robot").kind, 'early');
+  assert.equal(parseQueue(early).seconds, 1498);
+  assert.equal(parseQueue("I'm not a robot").kind, 'check');
+});

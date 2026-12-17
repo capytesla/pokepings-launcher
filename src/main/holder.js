@@ -334,7 +334,7 @@ class QueueHolder extends EventEmitter {
     // Closed by the person: their place goes to the next browser.
     const gone = run.current.filter((id) => !this.manager.isOpen(id) && !run.refilling);
     if (gone.length) run.current = run.current.filter((id) => !gone.includes(id));
-    const ready = run.current.filter((id) => this.manager.isOpen(id) && this.manager.status(id)?.queue?.kind === 'wait');
+    const ready = run.current.filter((id) => this.manager.isOpen(id) && ['wait', 'early'].includes(this.manager.status(id)?.queue?.kind));
     let moved = gone.length > 0;
     for (const id of ready) if (this.holdFromRun(run, id)) moved = true;
     if (!moved) return;
