@@ -1,5 +1,9 @@
 'use strict';
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+// Costco's waiting room as it really is (saved 2026-12-17, scripts replaced by a small driver), for tests that need its exact markup.
+const COSTCO = path.join(__dirname, '../fixtures/costco-queue.html');
 
 const html = (title, body = '') => `<!doctype html><meta charset="utf-8"><title>${title}</title><h1>${title}</h1>${body}`;
 
@@ -32,6 +36,7 @@ async function startSite({ port = 0 } = {}) {
           : html('Virtual queue', `<p><b>Estimated time to enter:</b> <span>${text.replace(/[<&]/g, '')}</span></p>${url.searchParams.has('progress')
             ? `<div id="MainPart_divProgressbar" role="progressbar" aria-valuenow="${Number(url.searchParams.get('progress'))}"><div id="MainPart_divProgressbar_Progress" style="width: ${Number(url.searchParams.get('progress'))}%"></div></div>` : ''}`));
       }
+      case 'costco': return send(fs.readFileSync(COSTCO, 'utf8'));
       case 'check': // a robot check that the person answers with a click, then a waiting room
         return send(html('Costco', `<p id="say">I'm not a robot</p><button id="solve" onclick="document.body.innerHTML='<p><b>Estimated time to enter:</b> 9 minutes</p>'">solve</button>`));
       case 'live': { // a waiting room that counts itself down in the page, then lets the browser in

@@ -258,6 +258,35 @@
     if (Object.values(PP.state?.browsers ?? {}).some((b) => b?.queue?.kind === 'early' || b?.status === 'held')) PP.renderBoard();
   }, 1000);
 
+  /** Minutes in a wait as the waiting room words it, or Infinity. */
+  function minutes(text) {
+    if (typeof text !== 'string') return Infinity;
+    if (/less than a minute/i.test(text)) return 0;
+    if (/more than an hour/i.test(text)) return 90;
+    const h = /(\d+)\s*hours?/i.exec(text);
+    const m = /(\d+)\s*min/i.exec(text);
+    return h || m ? Number(h?.[1] ?? 0) * 60 + Number(m?.[1] ?? 0) : Infinity;
+  }
+
+  /**
+   * Browsers in a queue go first, closest to the front first: let in, then by the waiting room's progress, then by
+   * its time estimate. Everything else keeps the order of the profile list.
+   */
+  function closeness(browser) {
+    if (!browser || (browser.status !== 'open' && browser.status !== 'held')) return null;
+    if (browser.turn || browser.queue?.kind === 'turn') return [0, 0, 0];
+    if (browser.queue?.kind !== 'wait') return null;
+    const progress = Number.isFinite(browser.queue.progress) ? browser.queue.progress : -1;
+    return [1, -progress, minutes(browser.queue.text)];
+  }
+  function byCloseness(a, b) {
+    const x = closeness(a.browser);
+    const y = closeness(b.browser);
+    if (!x || !y) return (x ? -1 : 0) + (y ? 1 : 0);
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return 0;
+  }
+
   PP.renderBoard = () => {
     const { state } = PP;
     const launching = state.launch.active;
@@ -268,6 +297,8 @@
       })),
       ...ghostLook(state, launching ? 0 : plan.ghosts).map((profile, i) => ({ key: `ghost-${i}`, profile, next: true, ghost: i })),
     ];
+    // Stable, so tiles with no queue keep their places among themselves.
+    items.sort(byCloseness);
 
     const wanted = new Set(items.map((i) => i.key));
     const spare = [...tiles.keys()].filter((key) => key.startsWith('ghost-'));

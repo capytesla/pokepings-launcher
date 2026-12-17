@@ -31,4 +31,12 @@ api.onState = (callback) => {
   return () => { ipcRenderer.removeListener('launcher:state', listener); };
 };
 
+// A held queue was let in: the launcher plays its chime.
+api.onTurn = (callback) => {
+  if (typeof callback !== 'function') throw new TypeError('onTurn needs a function.');
+  const listener = (_event, id) => callback(String(id));
+  ipcRenderer.on('launcher:turn', listener);
+  return () => { ipcRenderer.removeListener('launcher:turn', listener); };
+};
+
 contextBridge.exposeInMainWorld('pokepings', api);

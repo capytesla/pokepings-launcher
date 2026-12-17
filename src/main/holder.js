@@ -19,6 +19,11 @@ const READ_MS = 3000;
 const QUEUE_WORLD = 1078;
 const OPEN_TIMEOUT_MS = 20_000;
 const MAX_BATCH = 12;
+const AUTO_MS = 1000;
+// A held page this far back is left to Chromium's background timer limits, which saves CPU. It runs at full speed
+// again once it gets close, so the moment it is let in is not missed.
+const CLOSE_PROGRESS = 70;
+const CLOSE_MINUTES = 30;
 
 const alive = (wc) => Boolean(wc) && !wc.isDestroyed();
 const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
@@ -33,6 +38,8 @@ class QueueHolder extends EventEmitter {
     this.run = null;       // the batch run, see start()
     this.timer = setInterval(() => this.readAll(), READ_MS);
     this.timer.unref?.();
+    this.autoTimer = setInterval(() => this.autoHold(), AUTO_MS);
+    this.autoTimer.unref?.();
     manager.batch = { info: (id) => this.batchInfo(id), done: () => { this.done().catch((e) => console.error('Batch done failed:', e)); } };
   }
 
@@ -51,7 +58,7 @@ class QueueHolder extends EventEmitter {
     const url = wc.getURL();
     const entry = {
       id, view: page.view, wc, favicon: page.favicon, heldAt: Date.now(), url, title: wc.getTitle(),
-      startHost: hostOf(url), queue: null, turn: false, crashed: false, reading: false, listeners: [],
+      startHost: hostOf(url), queue: null, turn: false, crashed: false, reading: false, slow: false, listeners: [],
     };
     const on = (event, fn) => {
       const listener = (...args) => { if (this.held.get(id) === entry) fn(...args); };
@@ -75,11 +82,37 @@ class QueueHolder extends EventEmitter {
     return true;
   }
 
+  /** Minutes in a wait as a waiting room words it, or null. */
+  static minutes(text) {
+    if (typeof text !== 'string') return null;
+    if (/less than a minute/i.test(text)) return 0;
+    if (/more than an hour/i.test(text)) return 90;
+    const h = /(\d+)\s*hours?/i.exec(text);
+    const m = /(\d+)\s*min/i.exec(text);
+    return h || m ? Number(h?.[1] ?? 0) * 60 + Number(m?.[1] ?? 0) : null;
+  }
+
+  /** Far back in a line: no hurry, so the page may run slower. */
+  static farBack(queue) {
+    if (queue?.kind !== 'wait') return false;
+    if (Number.isFinite(queue.progress)) return queue.progress < CLOSE_PROGRESS;
+    const minutes = QueueHolder.minutes(queue.text);
+    return minutes !== null && minutes > CLOSE_MINUTES;
+  }
+
+  pace(entry) {
+    const slow = !entry.turn && !entry.crashed && QueueHolder.farBack(entry.queue);
+    if (slow === entry.slow || !alive(entry.wc)) return;
+    entry.slow = slow;
+    entry.wc.setBackgroundThrottling(slow);
+  }
+
   check(entry) {
     // Leaving the waiting room for the store means the queue let this one in.
     const turn = entry.queue?.kind === 'turn' || (Boolean(entry.startHost) && hostOf(entry.url) !== entry.startHost);
     if (turn && !entry.turn) this.emit('turn', entry.id);
     entry.turn = turn;
+    this.pace(entry);
     this.emit('change');
   }
 
@@ -115,7 +148,7 @@ class QueueHolder extends EventEmitter {
     if (!entry) return null;
     return {
       status: 'held', title: entry.title, tabs: 1, loading: false, url: entry.url,
-      queue: entry.queue, heldAt: entry.heldAt, turn: entry.turn, crashed: entry.crashed,
+      queue: entry.queue, heldAt: entry.heldAt, turn: entry.turn, crashed: entry.crashed, slow: entry.slow,
     };
   }
 
@@ -166,20 +199,23 @@ class QueueHolder extends EventEmitter {
     const run = this.run;
     if (!run) return null;
     return {
-      active: !run.finished, total: run.total, size: run.size, batch: run.batch, batches: Math.ceil(run.total / run.size),
-      held: run.heldIds.filter((id) => this.held.has(id)).length, current: [...run.current], opening: run.opening, url: run.url,
-      unsolved: run.current.filter((id) => this.onCheck(id)).length, carried: run.carried,
+      active: !run.finished, total: run.total, size: run.size, auto: run.auto, url: run.url, opening: run.opening,
+      held: run.heldIds.filter((id) => this.held.has(id)).length, current: [...run.current], toGo: run.queue.length,
+      unsolved: run.current.filter((id) => this.onCheck(id)).length,
     };
   }
 
   batchInfo(id) {
     const run = this.run;
-    if (!run || run.finished || run.opening || !run.current.includes(id)) return null;
-    return { batch: run.batch, batches: Math.ceil(run.total / run.size), size: run.current.length };
+    if (!run || run.finished || !run.current.includes(id) || !this.manager.isOpen(id)) return null;
+    return { held: run.heldIds.length, total: run.total, size: run.current.length, auto: run.auto };
   }
 
-  /** Opens the first batch. `total` browsers in all, `size` at a time, on `url`. */
-  async start({ url, total, size, displayId }) {
+  /**
+   * Keeps `size` browsers on screen until `total` have been held. With `auto`, a browser is held by itself as soon as
+   * its page is in line (past the robot check, which the person answers), and a new one opens in its place.
+   */
+  async start({ url, total, size, displayId, auto = true }) {
     if (this.run && !this.run.finished) throw new Error('A batch is already running. Stop it first.');
     const link = resolveLink(url ?? this.store.settings.url);
     if (!link) throw new Error('Type a link first.');
@@ -190,79 +226,106 @@ class QueueHolder extends EventEmitter {
     if (!profiles.length) throw new Error('Every browser already holds a queue. Drop some first.');
     if (displayId !== undefined) this.store.updateSettings({ displayId });
     this.run = {
-      url: link, total: profiles.length, size, displayId: displayId ?? this.store.settings.displayId,
-      queue: profiles.map((p) => p.id), current: [], heldIds: [], batch: 0, opening: false, finished: false, stopped: false, carried: 0,
+      url: link, total: profiles.length, size, auto: auto !== false, displayId: displayId ?? this.store.settings.displayId,
+      queue: profiles.map((p) => p.id), current: [], slotOf: new Map(), heldIds: [],
+      opening: false, refilling: null, finished: false, stopped: false,
     };
-    await this.openNext();
+    await this.refill();
   }
 
   /** True while the profile's open page still shows the waiting room's robot check. */
   onCheck(id) { return this.manager.isOpen(id) && this.manager.status(id)?.queue?.kind === 'check'; }
 
-  /** Browsers still on the robot check stay on screen and count towards the next batch. */
-  async openNext(carried = []) {
+  /** Opens browsers into the free places on screen until there are `size` of them, or none are left to open. */
+  refill() {
     const run = this.run;
-    const fresh = run.queue.splice(0, Math.max(0, run.size - carried.length));
-    const ids = [...carried, ...fresh];
-    run.carried = carried.length;
-    if (!ids.length) { this.finish(); return; }
-    if (fresh.length) run.batch++;
-    run.current = ids;
+    if (!run || run.finished) return Promise.resolve();
+    run.refilling ??= this.fill(run).finally(() => { run.refilling = null; });
+    return run.refilling;
+  }
+
+  async fill(run) {
     run.opening = true;
     this.emit('change');
-    const slots = layout('grid', ids.length, this.workArea(run.displayId));
     const { delayMs } = this.store.settings;
-    for (const [i, id] of ids.entries()) {
-      if (run.stopped) break;
+    let first = true;
+    while (!run.stopped && run.current.length < run.size && run.queue.length) {
+      if (!first && delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      first = false;
+      const id = run.queue.shift();
       const profile = this.store.profiles.find((p) => p.id === id);
-      if (!profile) continue;
-      const { maximized, ...bounds } = slots[i];
+      if (!profile || this.held.has(id)) continue;
+      const used = new Set(run.current.map((other) => run.slotOf.get(other)));
+      const index = [...Array(run.size).keys()].find((i) => !used.has(i)) ?? 0;
+      const slot = layout('grid', run.size, this.workArea(run.displayId))[index];
+      run.slotOf.set(id, index);
+      run.current.push(id);
+      this.emit('change');
+      const link = resolveLink(profile.link || run.url);
       try {
-        if (carried.includes(id)) {
-          if (this.manager.isOpen(id)) this.manager.place(id, slots[i]);
-          continue;
-        }
         if (this.manager.isOpen(id)) {
-          this.manager.navigate(id, resolveLink(profile.link || run.url));
-          this.manager.place(id, slots[i]);
+          this.manager.navigate(id, link);
+          this.manager.place(id, slot);
         } else {
-          await withTimeout(this.manager.open({ profile, tabs: [resolveLink(profile.link || run.url)], bounds, maximized }));
+          const { maximized, ...bounds } = slot;
+          await withTimeout(this.manager.open({ profile, tabs: [link], bounds, maximized }));
         }
       } catch (error) {
         console.error(`Batch could not open ${id}:`, error);
       }
-      if (i < ids.length - 1 && delayMs && !carried.includes(id)) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      this.manager.refreshBatch();
     }
     run.opening = false;
-    this.emit('change');
-    this.manager.refreshBatch();
+    if (!run.current.length && (run.stopped || !run.queue.length)) this.finish();
+    else { this.emit('change'); this.manager.refreshBatch(); }
   }
 
-  /** The person has solved this batch: hold every browser of it that is still open, then open the next. */
+  /** Takes a browser of the run off the screen into the holder. */
+  holdFromRun(run, id) {
+    if (!this.hold(id)) return false;
+    run.current = run.current.filter((other) => other !== id);
+    run.heldIds.push(id);
+    return true;
+  }
+
+  /** Holds every browser of the run whose page is in line now, and opens the next ones in their place. */
+  autoHold() {
+    const run = this.run;
+    if (!run || run.finished || !run.auto) return;
+    // Closed by the person: their place goes to the next browser.
+    const gone = run.current.filter((id) => !this.manager.isOpen(id) && !run.refilling);
+    if (gone.length) run.current = run.current.filter((id) => !gone.includes(id));
+    const ready = run.current.filter((id) => this.manager.isOpen(id) && this.manager.status(id)?.queue?.kind === 'wait');
+    let moved = gone.length > 0;
+    for (const id of ready) if (this.holdFromRun(run, id)) moved = true;
+    if (!moved) return;
+    this.emit('change');
+    this.refill();
+  }
+
+  /** The person says the windows on screen are solved: hold all of them that are past the robot check. */
   async done() {
     const run = this.run;
-    if (!run || run.finished || run.opening) return;
+    if (!run || run.finished) return;
     // A page still on the robot check has no place in line yet, so holding it would hold nothing. It stays open.
-    const unsolved = run.current.filter((id) => this.onCheck(id));
-    for (const id of run.current) if (!unsolved.includes(id) && this.hold(id)) run.heldIds.push(id);
-    run.current = [];
+    for (const id of [...run.current]) if (this.manager.isOpen(id) && !this.onCheck(id)) this.holdFromRun(run, id);
     this.emit('change');
-    if (run.stopped) { this.finish(); return; }
-    await this.openNext(unsolved);
+    await this.refill();
+    if (!run.current.length && !run.queue.length) this.finish();
   }
 
-  /** No more batches open. The batch on screen stays open, and nothing held is touched. */
+  /** Nothing new opens. The browsers on screen stay open, and nothing held is touched. */
   stop() {
     const run = this.run;
     if (!run || run.finished) return;
     run.stopped = true;
     run.queue = [];
-    if (!run.opening) this.finish();
+    this.finish();
   }
 
   finish() {
     const run = this.run;
-    if (!run) return;
+    if (!run || run.finished) return;
     run.finished = true;
     run.current = [];
     this.emit('change');

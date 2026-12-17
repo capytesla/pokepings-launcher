@@ -7,22 +7,22 @@ const held = (s) => Object.entries(s.browsers).filter(([, b]) => b.status === 'h
 scenario('queue batches: Done holds the batch without reloading it, opens the next, and a held page comes back as it is', async ({ start, site }) => {
   const app = await start();
   await app.call('saveSettings', { delayMs: 0, layout: 'grid' });
-  await app.call('startBatch', { url: site.url('/live/q?after=600'), total: 5, size: 2, displayId: null });
+  await app.call('startBatch', { url: site.url('/live/q?after=600'), total: 5, size: 2, displayId: null, auto: false });
 
   let state = await app.untilState('first batch of 2 waiting for Done', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 2
     && s.batch.current.every((id) => s.browsers[id]?.status === 'open'));
-  assert.equal(state.batch.batches, 3);
+  assert.equal(state.batch.toGo, 3);
   const first = state.batch.current;
   // Every browser of the batch shows the Done button.
   const wins = await until('two windows', () => app.browsers(), (l) => l.length === 2);
-  for (const w of wins) assert.deepEqual((await app.uiState(w)).batch, { batch: 1, batches: 3, size: 2 });
+  for (const w of wins) assert.deepEqual((await app.uiState(w)).batch, { held: 0, total: 5, size: 2, auto: false });
   const pageIds = (await app.browsers()).flatMap((w) => w.views.filter((v) => v.url.includes('/live/q')).map((v) => v.wc));
   const requestsBefore = site.requests.filter((r) => r.path.startsWith('/live/q')).length;
 
   // Done from a browser's own button.
   // The window goes away while it answers, so the reply may never come.
   await app.command(wins[0], 'batchDone', {}).catch(() => {});
-  state = await app.untilState('second batch open, first held', (s) => s.batch.batch === 2 && !s.batch.opening
+  state = await app.untilState('second batch open, first held', (s) => s.batch.held === 2 && s.batch.current.length === 2 && !s.batch.opening
     && first.every((id) => s.browsers[id]?.status === 'held'));
   assert.equal(site.requests.filter((r) => r.path.startsWith('/live/q')).length, requestsBefore + 2, 'held pages were not reloaded, only the next two loaded');
   // The held pages keep running with no window: their title keeps ticking.
@@ -36,7 +36,7 @@ scenario('queue batches: Done holds the batch without reloading it, opens the ne
 
   // Normal Launch must not open a second page for a held profile.
   await app.call('batchDone');
-  state = await app.untilState('last batch of one', (s) => s.batch.batch === 3 && !s.batch.opening && s.batch.current.length === 1);
+  state = await app.untilState('last batch of one', (s) => s.batch.held === 4 && !s.batch.opening && s.batch.current.length === 1);
   await app.call('batchDone');
   state = await app.untilState('finished with five held', (s) => !s.batch.active && held(s).length === 5);
   assert.equal((await app.browsers()).length, 0, 'no windows left');
@@ -59,7 +59,7 @@ scenario('queue batches: Done holds the batch without reloading it, opens the ne
 scenario('a held queue that lets the browser in says so', async ({ start, site }) => {
   const app = await start();
   await app.call('saveSettings', { delayMs: 0 });
-  await app.call('startBatch', { url: site.url('/live/q?after=4'), total: 1, size: 1, displayId: null });
+  await app.call('startBatch', { url: site.url('/live/q?after=4'), total: 1, size: 1, displayId: null, auto: false });
   await app.untilState('batch open', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 1);
   await app.call('batchDone');
   await app.untilState('let in', (s) => Object.values(s.browsers).some((b) => b.status === 'held' && b.turn), 20_000);
@@ -68,7 +68,7 @@ scenario('a held queue that lets the browser in says so', async ({ start, site }
 scenario('Done holds only the browsers past the robot check; the rest stay open into the next batch', async ({ start, site }) => {
   const app = await start();
   await app.call('saveSettings', { delayMs: 0 });
-  await app.call('startBatch', { url: site.url('/check/q'), total: 3, size: 2, displayId: null });
+  await app.call('startBatch', { url: site.url('/check/q'), total: 3, size: 2, displayId: null, auto: false });
   let state = await app.untilState('both on the robot check', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 2
     && s.batch.current.every((id) => s.browsers[id]?.queue?.kind === 'check'));
   const [solved, unsolved] = state.batch.current;
@@ -82,14 +82,14 @@ scenario('Done holds only the browsers past the robot check; the rest stay open 
   state = await app.untilState('solved held, unsolved carried with one new', (s) => !s.batch.opening && s.batch.current.length === 2
     && s.browsers[solved]?.status === 'held' && s.browsers[unsolved]?.status === 'open');
   assert.ok(state.batch.current.includes(unsolved));
-  assert.equal(state.batch.batch, 2);
-  assert.equal(state.batch.carried, 1);
+  assert.equal(state.batch.held, 1);
+  assert.equal(state.batch.toGo, 0);
 });
 
 scenario("the waiting room's progress bar shows on the tile, with the hot dog", async ({ start, site }) => {
   const app = await start();
   await app.call('saveSettings', { delayMs: 0 });
-  await app.call('startBatch', { url: site.url('/queue/wait?text=20%20minutes&progress=37'), total: 1, size: 1, displayId: null });
+  await app.call('startBatch', { url: site.url('/queue/wait?text=20%20minutes&progress=37'), total: 1, size: 1, displayId: null, auto: false });
   let state = await app.untilState('progress read', (s) => Object.values(s.browsers).some((b) => b.queue?.progress === 37));
   const [id] = state.batch.current;
   const tile = async () => (await app.launcher()).evaluate(() => {
@@ -108,16 +108,75 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   const page = await app.launcher();
   await page.fill('#link', site.url('/queue/wait?text=5%20minutes'));
   await page.fill('#hold-size', '1');
+  await page.uncheck('#hold-auto');
   await page.click('#hold-go');
   await page.waitForSelector('#hold-run:not([hidden])');
   await until('the batch message', () => page.textContent('#hold-say'), (t) => /Solve all captchas in the 1 window/.test(t));
-  assert.equal(await page.textContent('#hold-step'), 'Batch 1 of 2');
+  assert.equal(await page.textContent('#hold-step'), '0 of 2 held');
   await until('Done can be pressed', () => page.isEnabled('#hold-done'));
   await page.click('#hold-done');
-  await until('batch 2', () => page.textContent('#hold-step'), (t) => t === 'Batch 2 of 2');
+  await until('batch 2', () => page.textContent('#hold-step'), (t) => t === '1 of 2 held');
   await until('Done can be pressed again', () => page.isEnabled('#hold-done'));
   await page.click('#hold-done');
   await page.waitForSelector('#hold-run[hidden]', { state: 'attached' });
   await until('two held', () => page.textContent('#hold-count'), (t) => t.startsWith('2 queues held'));
   assert.equal(await page.isVisible('#hold-go'), true);
 });
+
+scenario('auto-hold: a window is held by itself once it is in line, and a new one opens in its place', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('startBatch', { url: site.url('/check/q'), total: 3, size: 2, displayId: null });
+  let state = await app.untilState('two on the robot check', (s) => s.batch?.active && !s.batch.opening && s.batch.current.length === 2
+    && s.batch.current.every((id) => s.browsers[id]?.queue?.kind === 'check'));
+  const [first, second] = state.batch.current;
+  const solve = async (id) => {
+    const win = (await app.browsers()).find((w) => w.profileId === id);
+    await app.js(win.tabs[0].wc, `document.getElementById('solve').click()`);
+  };
+  await solve(first);
+  state = await app.untilState('first held by itself, third opened', (s) => s.browsers[first]?.status === 'held'
+    && s.batch.current.length === 2 && s.batch.current.includes(second) && s.batch.toGo === 0);
+  const third = state.batch.current.find((id) => id !== second);
+  await app.untilState('third on its check', (s) => s.browsers[third]?.queue?.kind === 'check');
+  await solve(second);
+  await solve(third);
+  state = await app.untilState('all three held, run over', (s) => !s.batch.active && [first, second, third].every((id) => s.browsers[id]?.status === 'held'));
+  assert.equal((await app.browsers()).length, 0);
+});
+
+scenario('held queues sort closest first on the board', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('createProfiles', 3);
+  const ids = (await app.state()).profiles.map((p) => p.id);
+  const urls = ['/queue/wait?text=more%20than%20an%20hour&progress=5', '/queue/wait?text=10%20minutes&progress=80', '/queue/wait?text=40%20minutes&progress=30'];
+  for (const [i, id] of ids.entries()) {
+    await app.call('updateProfile', id, { link: site.url(urls[i]) });
+  }
+  await app.call('startBatch', { url: site.url('/page/x'), total: 3, size: 3, displayId: null, auto: false });
+  await app.untilState('all three read', (s) => ids.every((id) => s.browsers[id]?.queue?.progress >= 0));
+  await app.call('batchDone');
+  await app.untilState('held', (s) => ids.every((id) => s.browsers[id]?.status === 'held'));
+  const page = await app.launcher();
+  const order = await until('sorted tiles', () => page.evaluate(() => [...document.querySelectorAll('#board .tile')].map((t) => t.querySelector('.tile-tail').textContent.trim())),
+    (o) => o.slice(0, 3).join() === '2,3,1');
+  assert.deepEqual(order.slice(0, 3), ['2', '3', '1']);
+});
+
+scenario("Costco's real waiting-room page: wait, hot dog progress, auto-hold, slowing far back, and the turn", async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  // Starts far back at 8%, climbs 30% a second, and lets the browser in after 8 seconds.
+  await app.call('startBatch', { url: site.url('/costco/q?progress=8&step=12&after=12'), total: 1, size: 1, displayId: null });
+  let state = await app.untilState('auto-held from the real markup', (s) => Object.values(s.browsers).some((b) => b.status === 'held'));
+  const [id] = Object.keys(state.browsers);
+  assert.equal(state.browsers[id].queue.kind, 'wait');
+  const throttled = () => app.main(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().includes('/costco/')).map((w) => w.getBackgroundThrottling()));
+  await until('slowed while far back', throttled, (t) => t.length === 1 && t[0] === true);
+  const seen = await app.untilState('progress climbing past the slow mark', (s) => s.browsers[id]?.queue?.progress >= 70, 15_000);
+  assert.ok(Number.isFinite(seen.browsers[id].queue.progress));
+  await until('full speed once close', throttled, (t) => t[0] === false);
+  await app.untilState('let in', (s) => s.browsers[id]?.turn === true, 20_000);
+});
+

@@ -164,7 +164,8 @@
           <span>at a time</span>
           <button type="button" class="btn" id="hold-go">Start</button>
         </div>
-        <p class="hint" id="hold-hint">Opens the number of browsers above a few at a time. Solve each one's captcha, press <strong>Done</strong>, and they are kept alive in the background, light on memory, while the next ones open.</p>
+        <label class="switch hold-auto"><span>Hold each one by itself once it is in line</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
+        <p class="hint" id="hold-hint">Opens the number of browsers above a few at a time. Solve each one's captcha: once it is in line it is kept alive in the background, light on memory, and a new one opens in its place.</p>
         <div class="hold-run" id="hold-run" hidden>
           <p class="hold-step" id="hold-step" role="status"></p>
           <p class="hold-say" id="hold-say"></p>

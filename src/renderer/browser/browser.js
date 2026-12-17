@@ -513,9 +513,12 @@ function renderBatch() {
   button.hidden = !batch;
   if (!batch) return;
   const of = button.querySelector('.batch-of');
-  const label = `Batch ${batch.batch}/${batch.batches}`;
+  const label = `${batch.held}/${batch.total} held`;
   if (of.textContent !== label) of.textContent = label;
-  button.title = `Solve the captcha in all ${batch.size} windows of this batch, then press Done. They are kept in the queue in the background and the next ones open.`;
+  button.querySelector('.batch-say').textContent = batch.auto ? 'Solve the captcha, it holds by itself, or' : 'Solve all captchas, then';
+  button.title = batch.auto
+    ? 'Once this window is in line it is held in the background by itself and a new one opens. Done holds every window on screen that is past the captcha now.'
+    : `Solve the captcha in all ${batch.size} windows, then press Done. They are kept in the queue in the background and the next ones open.`;
 }
 $('menu').addEventListener('click', () => run('appMenu'));
 $('new-tab').addEventListener('click', () => run('newTab', {}));

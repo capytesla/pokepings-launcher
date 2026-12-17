@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path');
 const os = require('node:os');
-const { app, BaseWindow, BrowserWindow, screen, session, shell, dialog } = require('electron');
+const { app, BaseWindow, BrowserWindow, Notification, screen, session, shell, dialog } = require('electron');
 
 if (process.env.POKEPINGS_DATA_DIR) app.setPath('userData', path.resolve(process.env.POKEPINGS_DATA_DIR));
 // The portable EXE keeps its data next to itself, so it can live on a USB stick.
@@ -173,7 +173,18 @@ function start() {
   launcher = new LaunchController({ store, manager, screen });
   holder = new QueueHolder({ store, manager, screen });
   launcher.isHeld = (id) => holder.isHeld(id);
-  holder.on('turn', () => { if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.flashFrame(true); });
+  holder.on('turn', (id) => {
+    if (launcherWindow && !launcherWindow.isDestroyed()) {
+      launcherWindow.flashFrame(true);
+      launcherWindow.webContents.send('launcher:turn', id);
+    }
+    // A Windows notification too, for when the launcher is behind other windows. Clicking it opens that queue.
+    if (!Notification.isSupported()) return;
+    const name = store.profiles.find((p) => p.id === id)?.name ?? 'A browser';
+    const note = new Notification({ title: `${name} got let in!`, body: 'Its queue is through. Click to open it.', silent: true });
+    note.on('click', () => { holder.show(id).catch(() => manager.focus(id)); });
+    note.show();
+  });
   keeper = new SessionKeeper({ file: path.join(app.getPath('userData'), 'session.json'), manager, store });
   updates = new Updates({ app, store, shell });
 

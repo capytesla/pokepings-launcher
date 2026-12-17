@@ -540,3 +540,4 @@ dialog[open] { animation: rise .16s var(--ease); }
 .hold-start .btn#hold-go { background: var(--ping); border-color: transparent; color: var(--on-ping); font-weight: 700; padding: 0 16px; }
 .hold-start .btn#hold-go:hover { filter: brightness(1.08); }
 .hold-start .btn#hold-go:disabled { filter: none; }
+.hold-auto { margin: 2px 0; font-size: 13px; }

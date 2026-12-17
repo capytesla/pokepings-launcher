@@ -14,17 +14,19 @@
     const held = Object.values(browsers).filter((b) => b.status === 'held');
     const turns = held.filter((b) => b.turn).length;
     show($('hold-start'), !running);
+    show($('hold-auto').closest('label'), !running);
     show($('hold-hint'), !running && !held.length);
     show($('hold-run'), running);
     if (running) {
-      text($('hold-step'), `Batch ${batch.batch} of ${batch.batches}`);
-      text($('hold-say'), batch.opening
-        ? `Opening ${plural(batch.current.length, 'browser', 'browsers')}…`
-        : batch.unsolved
-          ? `${batch.unsolved} of ${batch.current.length} still ${batch.unsolved === 1 ? 'shows' : 'show'} the captcha. Done holds the solved ones and keeps the rest open.`
-          : `Solve all captchas in the ${plural(batch.current.length, 'window', 'windows')}, then press Done.`);
-      $('hold-done').disabled = busy || batch.opening;
-      text($('hold-done').lastChild, batch.batch < batch.batches ? 'Done, open the next ones' : 'Done');
+      text($('hold-step'), `${batch.held} of ${batch.total} held`);
+      const open = batch.current.length;
+      text($('hold-say'), batch.unsolved
+        ? `Solve the captcha in ${plural(batch.unsolved, 'window', 'windows')}.${batch.auto ? ' Each one is held by itself once it is in line.' : ' Then press Done.'}${batch.toGo ? ` ${batch.toGo} more to open.` : ''}`
+        : open
+          ? (batch.auto ? `${plural(open, 'window', 'windows')} on screen. Each one is held by itself once it is in line.` : `Solve all captchas in the ${plural(open, 'window', 'windows')}, then press Done.`)
+          : `Opening the next ${batch.size}…`);
+      $('hold-done').disabled = busy || !open;
+      text($('hold-done').lastChild, batch.auto ? 'Hold all on screen now' : 'Done');
     }
     show($('hold-held'), held.length > 0);
     text($('hold-count'), `${plural(held.length, 'queue', 'queues')} held${turns ? `, ${turns} let in` : ''}`);
@@ -44,7 +46,7 @@
     if (!url) return;
     const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 5)));
     size.value = String(at);
-    await PP.api.startBatch({ url, total: PP.draft.count, size: at, displayId: PP.draft.displayId ?? null });
+    await PP.api.startBatch({ url, total: PP.draft.count, size: at, displayId: PP.draft.displayId ?? null, auto: $('hold-auto').checked });
   }));
   $('hold-done').addEventListener('click', wrap(() => PP.api.batchDone()));
   $('hold-stop').addEventListener('click', wrap(() => PP.api.stopBatch()));
@@ -53,6 +55,34 @@
     if (!await PP.confirm(`Drop ${plural(held, 'held queue', 'held queues')}?`,
       'Their places in the queue are lost, unless you kept the links.', 'Drop them')) return;
     PP.attempt(() => PP.api.dropAllHeld(), error);
+  });
+
+  /* ---- Let in: a chime, for when the launcher is not being looked at ---- */
+  let audio = null;
+  function chime() {
+    try {
+      audio ??= new AudioContext();
+      const now = audio.currentTime;
+      [880, 1175, 1568].forEach((hz, i) => {
+        const tone = audio.createOscillator();
+        const gain = audio.createGain();
+        tone.type = 'sine';
+        tone.frequency.value = hz;
+        gain.gain.setValueAtTime(0.0001, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.5);
+        tone.connect(gain).connect(audio.destination);
+        tone.start(now + i * 0.14);
+        tone.stop(now + i * 0.14 + 0.55);
+      });
+    } catch (error) {
+      console.error('Chime failed:', error);
+    }
+  }
+  PP.api.onTurn((id) => {
+    chime();
+    const name = PP.state?.profiles.find((p) => p.id === id)?.name ?? 'A browser';
+    PP.say(`${name} got let in`);
   });
 
   // launcher.js calls this from PP.render, which it defines after this file has loaded.

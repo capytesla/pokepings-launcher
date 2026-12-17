@@ -135,7 +135,7 @@ const GENERIC = 'Something went wrong. Please try again.';
 /* ---- Surface ---- */
 
 test('the preloads expose exactly the contract and nothing of Electron', () => {
-  const contract = ['getState', 'onState', 'launch', 'cancelLaunch', 'saveSettings', 'addLink', 'removeLink', 'createProfiles',
+  const contract = ['getState', 'onState', 'onTurn', 'launch', 'cancelLaunch', 'saveSettings', 'addLink', 'removeLink', 'createProfiles',
     'updateProfile', 'removeProfiles', 'reorderProfiles', 'clearProfileData', 'openBrowser', 'focusBrowser', 'closeBrowser',
     'reloadBrowser', 'closeAll', 'reloadAll', 'navigateAll', 'focusAll', 'arrange', 'restoreSession', 'dismissSession',
     'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
@@ -146,7 +146,7 @@ test('the preloads expose exactly the contract and nothing of Electron', () => {
   for (const api of [pokepings, browserUI]) for (const value of Object.values(api)) assert.equal(typeof value, 'function');
   assert.deepEqual(Object.keys(electron.contextBridge.exposed), ['pokepings', 'browserUI']);
 
-  const expected = [...contract.filter((n) => n !== 'onState').map((n) => `launcher:${n}`), 'browser:getState', 'browser:command'];
+  const expected = [...contract.filter((n) => n !== 'onState' && n !== 'onTurn').map((n) => `launcher:${n}`), 'browser:getState', 'browser:command'];
   assert.deepEqual([...handlers.keys()].sort(), expected.sort(), 'one handler per method, and no others');
 });
 
@@ -176,7 +176,7 @@ test('launcher calls are refused from anything but the launcher window, main fra
   };
   const everyMethodRefused = async (who, event) => {
     caller = event;
-    for (const method of Object.keys(pokepings).filter((n) => n !== 'onState')) {
+    for (const method of Object.keys(pokepings).filter((n) => n !== 'onState' && n !== 'onTurn')) {
       await refused(pokepings[method]([], {}), 'Not allowed.').catch((e) => { throw new Error(`${who} could call ${method}: ${e.message}`); });
     }
   };

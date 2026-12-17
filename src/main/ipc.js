@@ -78,7 +78,7 @@ const SETTINGS = {
 const LAUNCH = { url: link, count, layout: layoutKind, displayId: display };
 const PROFILE = { name: text, color: (v) => (/^#[0-9a-f]{6}$/.test(text(v, 7)) ? v : refuse()), link: optional(link), paused: flag };
 const LINK = { label: optional(text), url: link };
-const BATCH = { url: link, total: count, size: (v) => whole(v, 1, 12, 'Open between 1 and 12 at a time.'), displayId: display };
+const BATCH = { url: link, total: count, size: (v) => whole(v, 1, 12, 'Open between 1 and 12 at a time.'), displayId: display, auto: flag };
 
 const tabId = (v) => ((Number.isSafeInteger(v) && v >= 0) || (typeof v === 'string' && /^[\w-]{1,64}$/.test(v)) ? v : refuse());
 const TAB = { id: tabId };

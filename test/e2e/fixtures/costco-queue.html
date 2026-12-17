@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head>
+    <meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta id="queue-it_log" data-proxyurl="https://logging-us-west-2.queue-it.net/logging/event" data-assemblyversion="4.5.1498.0">
+<title>Costco</title>
+
+    
+
+
+
+
+
+
+
+<meta name="application-name" content="&nbsp;">
+<meta name="msapplication-TileColor" content="#FFFFFF">
+<meta name="msapplication-TileImage" content="//assets-us-west-2.queue-it.net/costco/userdata/favicon.ico">
+    <!--[if lte IE 7]><![endif]-->
+
+    
+
+
+
+
+
+
+    
+
+    
+    
+    <style>
+    body.before .queueElement, body.queue .beforeElement {
+        display: none;
+    }
+</style>
+</head>
+<body data-pageid="queue" data-culture="en-US" class="queue"><div style="position:fixed;top:0;left:0;right:0;z-index:99;background:#ffd400;color:#000;font:700 13px Arial;text-align:center;padding:5px">TEST COPY of Costco's waiting room page, saved 2026-12-17. Not the real site.</div>
+    
+
+<noscript>
+    
+<div class="modal" role="dialog" aria-describedby="BodyTop_nojavascriptenabled">
+    <div id="BodyTop_nojavascriptenabled" class="nojavascript alert alert-error">
+        The site requires JavaScript to be enabled! The browser you're using doesn't support JavaScript, or has JavaScript turned off. <br>Try again with a browser that has JavaScript turned on. <a autofocus href="https://www.enable-javascript.com/" target="_blank">Learn More</a>
+    </div>
+</div>
+
+</noscript>
+
+<div style="display: none" class="modal" id="BodyTop_missingjavascriptfeatures" role="dialog" aria-describedby="BodyTop_missingjavascriptfeatures">
+    <div class="nojavascript alert alert-error">
+        Your browser is outdated and cannot be used. Update your browser to the most current version, and try again.
+    </div>
+</div>
+
+
+
+<div id="toppanel" style="display: none;" data-bind="visible: layout.topPanelVisible">
+    
+</div>
+
+    <div class="top-logo-container"> <img class="top-logo"  alt="Costco Product Waiting Room"></div><div id="wrapper" class="">
+        <div id="leftpanel" style="display: none;" data-bind="visible: layout.leftPanelVisible">
+    
+</div>
+
+        <div id="main" role="main">
+            
+
+            <div id="main_t" class="t"></div>
+            <div id="main_c" class="c">
+                <div id="content">
+                    <div id="header">
+    <div id="logocontainer" class="logo" style="display: none;" data-bind="visible: layout.logoVisible">
+        <img  id="imgCustomerLogo" data-default-logo-src="//assets-us-west-2.queue-it.net/static/QueueFront/img/queue-it_logo_d732b5399b4291a5f959fd72a743ada5.png" alt="Prod Costco Virtual Waiting Room" longdesc="company logo for Costco" data-bind="attr: { src: texts.logoSrc }" style="filter: brightness(0);">
+    </div>
+    <h1 id="headertext">
+        <span id="lbHeaderH2" data-bind="html: texts.header">Welcome! You Are Now in The Virtual Queue</span>
+    </h1>
+    <div id="headerparagraph">
+        <span id="lbHeaderP" data-bind="html: texts.body">You are now in line and will be redirected to our site soon. When it's your turn, you'll have <b>10 minutes to complete your purchase.</b> <br><br>
+*Due to high demand and limited quantities, final availability will be confirmed at checkout. Order review will take place after checkout and is subject to Costco's terms and conditions</span>
+    </div>
+    <div id="whatisthis">
+        <a id="hlThisIsQueueIt" aria-label="What is this? Learn what a waiting room is and how it works. Opens in a new tab." href="https://queue-it.com/what-is-this.html?customerId=costco&amp;eventId=prcostcowrmttaveewv2&amp;queueId=00000000-test-4000-8000-000000000000&amp;language=en-US" target="_blank" data-bind="attr: { href: texts.whatIsThisUrl }" rel="noopener noreferrer">What is this?</a>
+    </div>
+</div>
+                    <div id="divConfirmRedirectModal" role="dialog" aria-labelledby="pConfirmRedirect" class="modal queueElement" data-bind="visible: showConfirmRedirectDialog()" style="display: none">
+    <div id="divConfirmRedirectModal_Content" class="modal-content">
+        <div class="modal-body">
+            <p id="h2ConfirmRedirect">Your turn started at</p>
+            <p id="pConfirmRedirectTime" data-bind="{visible:ticket.windowStartTime()}" style="display: none;">
+                <span data-bind="{text:ticket.windowStartTime()}"></span>
+                <span data-bind="{text:ticket.timeZonePostfix()}">PST</span>
+            </p>
+            <p id="pConfirmRedirect">Please confirm that you want to proceed to the site as soon as possible</p>
+            <button id="buttonConfirmRedirect" type="button" class="btn" data-bind="click: setActiveClient"><span class="l">Yes, please</span><span class="r">&nbsp;</span></button>
+        </div>
+    </div>
+</div>
+
+                    
+                    
+                    <div class="warning-box">
+
+    <p class="beforeElement">
+        <span id="MainPart_lbEventStartsAtText">The event will begin at:</span>
+        <span id="MainPart_lbEventStartTime" data-bind="text: ticket.eventStartTimeFormatted">3:27 PM</span>
+        <span id="MainPart_lbEventStartTimeTimeZonePostfix" data-bind="text: ticket.timeZonePostfix">PST</span>
+    </p>
+
+
+    <div id="MainPart_divProgressbar" aria-label="Progress bar" class="progressbar queueElement" data-bind="visible: layout.progressVisible, attr: { 'aria-valuenow':Math.round(ticket.progress() * 100) } " aria-valuemin="0" aria-valuemax="100" role="progressbar" aria-valuenow="8">
+        <div id="MainPart_divProgressbar_Progress" class="progress" style="width: 8%;">
+            <div id="MainPart_divProgressbar_Progress_Runner" class="runner" data-bind="css: { paused: layout.queueIsPausedVisible }"></div>
+        </div>
+        <div id="MainPart_divProgressbar_Clear" class="clear"></div>
+    </div>
+</div>
+<div id="MainPart_lbManualUpdateWarning" style="display: none" class="alert alert-error" data-bind="visible: !isRunning()">You have lost your connection to the line. Please check your internet connection.</div>
+<div id="MainPart_divProgressbarBox" data-bind="visible: isRunning()" class="processbar-box">
+    <div id="MainPart_divProgressbarBox_Holder" class="holder">
+        <!-- before/idle -->
+        <div id="defaultCountdown" class="beforeElement"></div>
+        <p class="larger beforeElement">
+            </p><div id="MainPart_divUsersInQueueCount" style="display: none;" data-bind="visible: layout.usersInQueueVisible">
+                <span id="MainPart_lbUsersInQueueCountText">Total number of users in line:</span>
+                <span id="MainPart_lbUsersInQueueCount" data-bind="text: ticket.usersInQueue">0</span>
+            </div>
+        <p></p>
+
+        <!-- queue -->
+        <p id="MainPart_pProgressbarBox_Holder_Larger" class="larger queueElement">
+                <span id="MainPart_lbQueueNumberContainer" style="display: none;" data-bind="visible: layout.queueNumberVisible">
+                    <span id="MainPart_lbQueueNumberText">Your number in line:</span>
+                    <span id="MainPart_lbQueueNumber" data-bind="text: ticket.queueNumber"></span>
+                    <br id="MainPart_lbQueueNumberLineBreak">
+                </span>
+            <div id="footer-disclaimer" data-bind="html: texts.disclaimerText">After leaving the waiting room, please avoid using the back button or changing your network connection, and repeat your last action (such as adding to cart) to ensure it processes successfully. <br><br>
+Thanks for your patience during high traffic periods</div><span id="MainPart_lbUsersInLineAheadOfYouText" style="display: none;" data-bind="visible: layout.usersInLineAheadOfYouVisible">Members ahead of you: </span>
+            <span id="MainPart_lbUsersInLineAheadOfYou" style="display: none;" data-bind="visible: layout.usersInLineAheadOfYouVisible, text: ticket.usersInLineAheadOfYou">NaN</span>
+            <span id="first-in-line" style="display: none;" data-bind="visible: layout.firstInLineVisible">It is your turn</span>
+            <br id="MainPart_lbUsersInLineAheadOfYouLineBreak" data-bind="visible: layout.usersInLineAheadOfYouVisible() || layout.firstInLineVisible()" style="display: none;">
+            <span id="MainPart_lbExpectedServiceTimeText" style="display: none;" data-bind="visible: layout.expectedServiceTimeVisible">Expected arrival time on the website:</span>
+            <span id="MainPart_lbExpectedServiceTime" style="display: none;" data-bind="visible: layout.expectedServiceTimeVisible, text: ticket.expectedServiceTime"></span>
+            <span id="MainPart_lbExpectedServiceTimeTimeZonePostfix" style="display: none;" data-bind="visible: layout.expectedServiceTimeVisible, text: ticket.timeZonePostfix">PST</span>
+            <span id="queue-paused" style="display: none;" data-bind="visible: layout.queueIsPausedVisible" aria-live="polite" role="status">The line is paused.</span>
+            <br id="MainPart_lbExpectedServiceTimeLineBreak" data-bind="visible: layout.expectedServiceTimeVisible() || layout.queueIsPausedVisible()" style="display: none;">
+            <span id="serviced-soon" style="display: none;" data-bind="visible: layout.servicedSoonVisible()">
+                <span data-bind="visible: !layout.servicedSoonDelayVisible()" aria-live="polite" aria-role="status">Thank you for waiting. You are now being redirected to the website.</span>
+                <span data-bind="visible: layout.servicedSoonDelayVisible()" aria-live="polite" aria-role="status" style="display: none;">You're almost there. You will be redirected to the website as soon as possible.</span>
+            </span>
+            <span id="MainPart_lbWhichIsInText" data-bind="visible: layout.whichIsInVisible">Estimated time to enter: </span>
+            <span id="MainPart_lbWhichIsIn" data-bind="visible: layout.whichIsInVisible, text: ticket.whichIsIn">more than an hour</span>
+        </p>
+        <div id="MainPart_ulProgressbarBox_Holder_Processbar" class="processbar">
+            <div id="defaultViewPb1" class="active"><span>&nbsp;</span></div>
+        </div>
+        <div id="MainPart_divProgressbarBox_Holder_LastUpdateTime" data-bind="visible: isRunning">
+            <span id="MainPart_lbLastUpdateTime" title="Everything is fine, as long the 'Status last updated' time is updated regularly.">Queue last updated: </span>
+            <span id="MainPart_lbLastUpdateTimeText" data-bind="text: ticket.lastUpdated">4:43:59 PM</span>
+            <span id="MainPart_lbLastUpdateTimeTextTimeZonePostfix" data-bind="text: ticket.timeZonePostfix">PST</span>
+        </div>
+    </div>
+</div>
+<div id="MainPart_divBlock" class="block beforeElement">
+    <p></p>
+</div>
+                    <div id="MainPart_divTimeBox" class="time-box" style="display: none;" data-bind="visible: layout.dynamicMessageVisible() &amp;&amp; message()">
+    <div id="MainPart_divTimeBox_Holder" class="holder">
+        <div id="MainPart_divTimeBox_Holder_Frame" class="frame">
+            <h2>
+                <!-- ko if: message --><!-- /ko -->
+            </h2>
+            <!-- ko if: message --><!-- /ko -->
+        </div>
+    </div>
+</div>
+                        <div id="MainPart_frmReminder2" name="Notify me" class="reminder-form queueElement" style="display: none;" data-bind="visible: layout.shouldShowReminder()">
+        <h2><span id="MainPart_lbNotyfyMeText">Get notified when it's your turn to purchase</span></h2>
+        <div id="MainPart_divEmailInput" class="row" style="display: none;" data-bind="visible: layout.reminderEmailVisible()">
+            <form id="MainPart_FormEmailInput" name="Email notification form">
+                <label id="MainPart_lblEmailAddress" for="MainPart_inpEmailAddress">Enter email address</label>
+                <input type="email" id="MainPart_inpEmailAddress" name="notificationEmailAddress" title="Enter email address" class="item-input" placeholder="example@email.com" data-bind="value: emailAddress" autocomplete="on" aria-labelledby="MainPart_lblEmailAddress">
+                <button type="submit" class="btn" id="aUpdateEmail" data-bind="click: updateNotify"><span class="l">Notify me by e-mail</span><span class="r">&nbsp;</span></button>
+            </form>
+            <div id="divEmailStatusFrame">
+                <div id="divEmailStatus" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+
+
+
+                </div>
+                <div id="middlepanel" style="display: none;" data-bind="visible: layout.middlePanelVisible">
+    
+</div>
+
+                <div id="footer">
+    
+
+    <div id="footer-direct-link" style="" data-bind="visible: hasQueueId">
+        <button id="hlLinkToQueueTicket2Text" data-bind="event: { click: toggleQueueIdLinkModal, keyup: onEnterToggleQueueIdLinkModal }, attr: { tabIndex: queueIdLinkTabIndex() }" tabindex="0">Queue ID:</button>
+        <span id="hlLinkToQueueTicket2" data-bind="text: queueId">00000000-test-4000-8000-000000000000</span>
+    </div>
+</div>
+                
+            </div>
+            <div id="MainPart_divVersionInfo" class="b" title="4.5.1498.0"></div>
+        <div id="main-top">
+    <div id="main-top-message">
+        <p class="item">
+            <span id="lbCookieInfo" data-bind="text: texts.cookiesInfoText, attr: { class: texts.cookiesInfoClass, title: texts.cookiesInfoTooltip }" class="cookiesAllowed" title="You will not lose your place in line if you close this page, but you must return when your turn comes up.">You can close this page without losing your place in line.</span>
+        </p>
+    </div>
+    <div id="language-selector" style="display: none;" data-bind="visible: languageSelector.languages().length &gt; 1 &amp;&amp; languageSelector.languageSelectorVisible">
+        <label id="lbLanguage-selector" for="language-selector">Choose language:</label>
+        <select id="SharedTexts_Languages_SelectedValue" aria-labelledby="lbLanguage-selector" data-bind="options: languageSelector.languages, optionsText:'text', optionsValue:'value', value:languageSelector.selectedLanguage, event: { keydown: languageSelector.whenClosedPreventChangeWithKeyboard }"></select>
+    </div>
+</div></div>
+        <div id="rightpanel" style="display: none;" data-bind="visible: layout.rightPanelVisible">
+    
+</div>
+
+    </div>
+    <div id="sidebar" style="display: none;" data-bind="visible: layout.sidePanelVisible">
+    
+</div>
+
+    <div id="bottompanel" style="display: none;" data-bind="visible: layout.bottomPanelVisible">
+    
+</div>
+
+
+
+
+
+<script>
+// Test driver: moves Costco's own progress bar and estimate, then lets the browser in. ?progress=&step=&after=
+(() => {
+  const q = new URLSearchParams(location.search);
+  let p = Number(q.get('progress') ?? 8);
+  const step = Number(q.get('step') ?? 0);
+  const after = q.has('after') ? Number(q.get('after')) : null;
+  const end = after === null ? null : Date.now() + after * 1000;
+  const bar = document.getElementById('MainPart_divProgressbar');
+  const fill = document.getElementById('MainPart_divProgressbar_Progress');
+  const est = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /more than an hour|minutes?$/.test(e.textContent.trim()) && /Estimated time/i.test(e.parentElement?.textContent || ''));
+  const draw = () => {
+    bar.setAttribute('aria-valuenow', String(Math.round(p)));
+    fill.style.width = Math.round(p) + '%';
+    if (est) est.textContent = q.get('text') ?? (p < 50 ? 'more than an hour' : Math.max(1, Math.round((100 - p) / 2)) + ' minutes');
+  };
+  draw();
+  setInterval(() => {
+    if (end !== null && Date.now() >= end) {
+      document.body.innerHTML = "<h1>It's your turn!</h1><p>You have 10 minutes to complete your purchase.</p>";
+      return;
+    }
+    p = Math.min(99, p + step); draw();
+  }, 1000);
+})();
+</script></body></html>
