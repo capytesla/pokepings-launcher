@@ -115,6 +115,10 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   await until('launcher out of the way', minimized, (m) => m === true);
   // It stays down while the browser opens and the person works in it.
   await until('a browser on screen', () => app.browsers(), (l) => l.length === 1 && l[0].visible);
+  await until('the captcha window has the focus', () => app.main(({ BaseWindow }) => {
+    const focused = BaseWindow.getFocusedWindow();
+    return Boolean(focused) && !/launcher/.test(focused.getTitle?.() ?? '') && focused.getTitle() !== 'PokePings Launcher';
+  }));
   for (let i = 0; i < 10; i++) {
     assert.equal(await minimized(), true, 'the launcher came back over the captcha');
     await new Promise((r) => setTimeout(r, 300));

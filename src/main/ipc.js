@@ -267,14 +267,10 @@ function registerIpc({ store, manager, launcher, keeper, updates, holder, getSta
       // Out of the way while the person solves captchas; it comes back when the run is over.
       const window = getLauncherWindow();
       const hide = window && !window.isDestroyed() && !process.env.POKEPINGS_KEEP_LAUNCHER;
-      // First, so the browsers open on top instead of behind it.
-      if (hide) window.minimize();
-      try {
-        await holder.start(given);
-      } catch (error) {
-        if (hide && !window.isDestroyed()) window.restore();
-        throw error;
-      }
+      // Minimized once the first browser is in front. Minimizing first would hand the foreground to whatever program
+      // is behind, and Windows then refuses to give it to the browser.
+      const onShown = hide ? () => { if (!window.isDestroyed() && !window.isMinimized()) window.minimize(); } : null;
+      await holder.start({ ...given, onShown });
     },
     batchDone: async () => { await holder.done(); },
     stopBatch: () => { holder.stop(); },

@@ -218,6 +218,21 @@ class BrowserManager extends EventEmitter {
     else if (this.tabbed.has(id)) this.shared.focusProfile(id);
   }
 
+  bringToFront(id) {
+    if (this.windows.has(id)) this.windows.get(id).bringToFront();
+    else if (this.tabbed.has(id)) {
+      const tab = this.shared.activeOf(id);
+      if (tab && tab !== this.shared.active) this.shared.selectTab(tab);
+      this.shared.bringToFront();
+    }
+  }
+
+  /** True when the person is working in this profile's browser. */
+  isFocused(id) {
+    if (this.windows.has(id)) return this.windows.get(id).isFocused();
+    return this.tabbed.has(id) && this.shared.isFocused() && this.shared.activeOf(id) === this.shared.active;
+  }
+
   close(id) {
     if (this.windows.has(id)) this.windows.get(id).close();
     else if (this.tabbed.has(id)) this.shared.closeProfile(id);

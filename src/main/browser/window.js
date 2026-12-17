@@ -391,6 +391,24 @@ class BrowserWindowView extends EventEmitter {
     this.win.focus();
   }
 
+  /**
+   * Shows the window on top of every other program and gives it the keyboard, for a queue batch window that the
+   * person is about to work in. Windows lets a program do that right after the person used it (they pressed Start);
+   * staying on top for a moment covers the cases where it only flashes the taskbar instead.
+   */
+  bringToFront() {
+    if (this.closed) return;
+    this.handBack = null;
+    if (this.win.isMinimized()) this.win.restore();
+    this.win.setAlwaysOnTop(true);
+    this.win.show();
+    this.win.focus();
+    this.win.moveTop();
+    setTimeout(() => { if (!this.closed && !this.win.isDestroyed()) this.win.setAlwaysOnTop(false); }, 300).unref?.();
+  }
+
+  isFocused() { return !this.closed && !this.win.isDestroyed() && this.win.isFocused(); }
+
   raise() {
     if (this.closed) return;
     if (this.win.isMinimized()) this.win.showInactive();

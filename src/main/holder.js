@@ -234,7 +234,7 @@ class QueueHolder extends EventEmitter {
    * Keeps `size` browsers on screen until `total` have been held. With `auto`, a browser is held by itself as soon as
    * its page is in line (past the robot check, which the person answers), and a new one opens in its place.
    */
-  async start({ url, total, size, displayId, auto = true }) {
+  async start({ url, total, size, displayId, auto = true, onShown = null }) {
     if (this.run && !this.run.finished) throw new Error('A batch is already running. Stop it first.');
     const link = resolveLink(url ?? this.store.settings.url);
     if (!link) throw new Error('Type a link first.');
@@ -247,7 +247,7 @@ class QueueHolder extends EventEmitter {
     this.run = {
       url: link, total: profiles.length, size, auto: auto !== false, displayId: displayId ?? this.store.settings.displayId,
       queue: profiles.map((p) => p.id), current: [], slotOf: new Map(), heldIds: [],
-      opening: false, refilling: null, finished: false, stopped: false,
+      opening: false, refilling: null, finished: false, stopped: false, onShown,
     };
     await this.refill();
   }
@@ -291,6 +291,11 @@ class QueueHolder extends EventEmitter {
         }
       } catch (error) {
         console.error(`Batch could not open ${id}:`, error);
+      }
+      // The new window comes to the front, unless the person is busy in another window of the batch.
+      if (this.manager.isOpen(id) && !run.current.some((other) => other !== id && this.manager.isFocused(other))) {
+        this.manager.bringToFront(id);
+        if (run.onShown) { const shown = run.onShown; run.onShown = null; shown(); }
       }
       this.manager.refreshBatch();
     }
