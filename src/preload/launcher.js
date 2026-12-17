@@ -31,10 +31,10 @@ api.onState = (callback) => {
   return () => { ipcRenderer.removeListener('launcher:state', listener); };
 };
 
-// A held queue was let in: the launcher plays its chime.
+// A held queue was let in ('turn') or is almost through ('near'): the launcher plays its sound.
 api.onTurn = (callback) => {
   if (typeof callback !== 'function') throw new TypeError('onTurn needs a function.');
-  const listener = (_event, id) => callback(String(id));
+  const listener = (_event, id, kind) => callback(String(id), kind === 'near' ? 'near' : 'turn');
   ipcRenderer.on('launcher:turn', listener);
   return () => { ipcRenderer.removeListener('launcher:turn', listener); };
 };

@@ -212,7 +212,7 @@
     tile.ghost = ghost;
 
     const progress = (status === 'open' || status === 'held') && Number.isFinite(browser.queue?.progress) ? browser.queue.progress : null;
-    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error, browser?.turn, progress].join('\n');
+    const seen = [status, next, ghost !== undefined, profile.name, profile.color, shown, spoken, tabs, loading, profile.paused, tile.error, browser?.turn, browser?.near, progress].join('\n');
     if (seen === tile.seen) return;
     tile.seen = seen;
 
@@ -227,6 +227,7 @@
     attr(node, 'data-paused', profile.paused ? '' : null);
     attr(node, 'data-queue', (status === 'open' || status === 'held') && browser.queue ? browser.queue.kind : null);
     attr(node, 'data-turn', status === 'held' && browser.turn ? '' : null);
+    attr(node, 'data-near', status === 'held' && browser.near && !browser.turn ? '' : null);
     if (status === 'held' && browser.turn && !tile.turned && !firstRender) node.classList.add('pinging');
     tile.turned = status === 'held' && browser.turn;
     show(tile.glizzy, progress !== null);

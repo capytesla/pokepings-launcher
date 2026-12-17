@@ -180,6 +180,7 @@ scenario("Costco's real waiting-room page: wait, hot dog progress, auto-hold, sl
   const seen = await app.untilState('progress climbing past the slow mark', (s) => s.browsers[id]?.queue?.progress >= 70, 15_000);
   assert.ok(Number.isFinite(seen.browsers[id].queue.progress));
   await until('full speed once close', throttled, (t) => t[0] === false);
+  await app.untilState('almost through first', (s) => s.browsers[id]?.near === true, 15_000);
   await app.untilState('let in', (s) => s.browsers[id]?.turn === true, 20_000);
 });
 

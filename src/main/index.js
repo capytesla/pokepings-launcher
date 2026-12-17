@@ -177,6 +177,9 @@ function start() {
   holder.on('finished', () => {
     if (launcherWindow && !launcherWindow.isDestroyed() && launcherWindow.isMinimized()) launcherWindow.showInactive();
   });
+  holder.on('near', (id) => {
+    if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.webContents.send('launcher:turn', id, 'near');
+  });
   holder.on('turn', (id) => {
     if (launcherWindow && !launcherWindow.isDestroyed()) {
       launcherWindow.flashFrame(true);

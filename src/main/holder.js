@@ -24,6 +24,9 @@ const AUTO_MS = 1000;
 // again once it gets close, so the moment it is let in is not missed.
 const CLOSE_PROGRESS = 70;
 const CLOSE_MINUTES = 30;
+// Almost through: worth a heads-up sound, once per queue.
+const NEAR_PROGRESS = 90;
+const NEAR_MINUTES = 5;
 
 const alive = (wc) => Boolean(wc) && !wc.isDestroyed();
 const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
@@ -62,7 +65,7 @@ class QueueHolder extends EventEmitter {
     const url = wc.getURL();
     const entry = {
       id, view: page.view, wc, favicon: page.favicon, heldAt: Date.now(), url, title: wc.getTitle(),
-      startHost: hostOf(url), queue: null, turn: false, crashed: false, reading: false, slow: false, listeners: [],
+      startHost: hostOf(url), queue: null, turn: false, near: false, crashed: false, reading: false, slow: false, listeners: [],
     };
     const on = (event, fn) => {
       const listener = (...args) => { if (this.held.get(id) === entry) fn(...args); };
@@ -96,6 +99,14 @@ class QueueHolder extends EventEmitter {
     return h || m ? Number(h?.[1] ?? 0) * 60 + Number(m?.[1] ?? 0) : null;
   }
 
+  /** Close to the front: 90% along the waiting room's bar, or 5 minutes or less to go. */
+  static near(queue) {
+    if (queue?.kind !== 'wait') return false;
+    if (Number.isFinite(queue.progress) && queue.progress >= NEAR_PROGRESS) return true;
+    const minutes = QueueHolder.minutes(queue.text);
+    return minutes !== null && minutes <= NEAR_MINUTES;
+  }
+
   /** Far back in a line: no hurry, so the page may run slower. */
   static farBack(queue) {
     if (queue?.kind !== 'wait') return false;
@@ -116,6 +127,10 @@ class QueueHolder extends EventEmitter {
     const turn = entry.queue?.kind === 'turn' || (Boolean(entry.startHost) && hostOf(entry.url) !== entry.startHost);
     if (turn && !entry.turn) this.emit('turn', entry.id);
     entry.turn = turn;
+    if (!turn && !entry.near && QueueHolder.near(entry.queue)) {
+      entry.near = true;
+      this.emit('near', entry.id);
+    }
     this.pace(entry);
     this.emit('change');
   }
@@ -152,7 +167,7 @@ class QueueHolder extends EventEmitter {
     if (!entry) return null;
     return {
       status: 'held', title: entry.title, tabs: 1, loading: false, url: entry.url,
-      queue: entry.queue, heldAt: entry.heldAt, turn: entry.turn, crashed: entry.crashed, slow: entry.slow,
+      queue: entry.queue, heldAt: entry.heldAt, turn: entry.turn, near: entry.near, crashed: entry.crashed, slow: entry.slow,
     };
   }
 

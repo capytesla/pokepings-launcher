@@ -61,17 +61,19 @@
 
   /* ---- Let in: a chime, for when the launcher is not being looked at ---- */
   let audio = null;
-  function chime() {
+  // Let in: three rising notes. Almost through: two softer, lower ones.
+  function chime(near = false) {
     try {
       audio ??= new AudioContext();
       const now = audio.currentTime;
-      [880, 1175, 1568].forEach((hz, i) => {
+      const peak = near ? 0.14 : 0.25;
+      (near ? [659, 880] : [880, 1175, 1568]).forEach((hz, i) => {
         const tone = audio.createOscillator();
         const gain = audio.createGain();
         tone.type = 'sine';
         tone.frequency.value = hz;
         gain.gain.setValueAtTime(0.0001, now + i * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(peak, now + i * 0.14 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.5);
         tone.connect(gain).connect(audio.destination);
         tone.start(now + i * 0.14);
@@ -81,10 +83,10 @@
       console.error('Chime failed:', error);
     }
   }
-  PP.api.onTurn((id) => {
-    chime();
+  PP.api.onTurn((id, kind) => {
+    chime(kind === 'near');
     const name = PP.state?.profiles.find((p) => p.id === id)?.name ?? 'A browser';
-    PP.say(`${name} got let in`);
+    PP.say(kind === 'near' ? `${name} is almost through the queue` : `${name} got let in`);
   });
 
   // launcher.js calls this from PP.render, which it defines after this file has loaded.

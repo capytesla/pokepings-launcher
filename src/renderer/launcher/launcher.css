@@ -542,3 +542,5 @@ dialog[open] { animation: rise .16s var(--ease); }
 .hold-start .btn#hold-go:disabled { filter: none; }
 .hold-auto { margin: 2px 0; font-size: 13px; }
 .hold-rec { color: var(--ping); font-size: 12px; }
+.tile[data-near] { border-color: #ffb35c; }
+.tile[data-near] .orb { border-style: solid; border-color: #ffb35c; }
