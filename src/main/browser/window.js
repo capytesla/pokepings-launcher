@@ -1239,6 +1239,10 @@ const COMMANDS = {
   devTools: (w) => w.active.wc.toggleDevTools(),
   closeWindow: (w) => w.close(),
   batchDone: (w) => w.batch?.done(),
+  holdTab(w, { id }) {
+    const tab = w.tabById(id);
+    if (tab) w.batch?.hold(w.profileOf(tab).id, tab);
+  },
 };
 
 module.exports = {

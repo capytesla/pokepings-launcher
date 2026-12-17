@@ -92,14 +92,14 @@ class BrowserManager extends EventEmitter {
    * Takes the page a profile is on out of its browser, still running, and closes the rest of that browser.
    * Returns { view, wc, favicon } or null. See ../holder.js.
    */
-  detach(id) {
+  detach(id, which = null) {
     const own = this.windows.get(id);
     if (own) {
-      const page = own.detachTab(own.active);
+      const page = own.detachTab(which && own.tabs.includes(which) ? which : own.active);
       own.close();
       return page;
     }
-    const tab = this.sharedPage(id);
+    const tab = which && this.shared?.tabs.includes(which) ? which : this.sharedPage(id);
     if (!tab) return null;
     const page = this.shared.detachTab(tab);
     if (this.shared && !this.shared.closed) this.shared.closeProfile(id);

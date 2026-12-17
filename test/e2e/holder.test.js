@@ -111,6 +111,8 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   await page.uncheck('#hold-auto');
   await page.click('#hold-go');
   await page.waitForSelector('#hold-run:not([hidden])');
+  const minimized = () => app.main(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /launcher/.test(w.webContents.getURL()))?.isMinimized());
+  await until('launcher out of the way', minimized, (m) => m === true);
   await until('the batch message', () => page.textContent('#hold-say'), (t) => /Solve all captchas in the 1 window/.test(t));
   assert.equal(await page.textContent('#hold-step'), '0 of 2 held');
   await until('Done can be pressed', () => page.isEnabled('#hold-done'));
@@ -120,6 +122,7 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   await page.click('#hold-done');
   await page.waitForSelector('#hold-run[hidden]', { state: 'attached' });
   await until('two held', () => page.textContent('#hold-count'), (t) => t.startsWith('2 queues held'));
+  await until('launcher back when the run is over', minimized, (m) => m === false);
   assert.equal(await page.isVisible('#hold-go'), true);
 });
 
@@ -180,3 +183,17 @@ scenario("Costco's real waiting-room page: wait, hot dog progress, auto-hold, sl
   await app.untilState('let in', (s) => s.browsers[id]?.turn === true, 20_000);
 });
 
+
+scenario("a tab's Hold button holds that browser's page, in a batch or not", async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('launch', { url: site.url('/live/q?after=600'), count: 2, layout: 'tabs', displayId: null });
+  const [win] = await until('one tabs window', () => app.browsers(), (l) => l.length === 1 && l[0].tabs.length === 2);
+  const ui = await app.uiState(win);
+  const tab = ui.tabs[0];
+  assert.equal(await app.js(win.ui, `!document.querySelector('.tab .hold').hidden`), true, 'web pages show the Hold button');
+  await app.command(win, 'holdTab', { id: tab.id });
+  const state = await app.untilState('that one held', (s) => s.browsers[tab.profile.id]?.status === 'held');
+  const other = Object.keys(state.browsers).find((id) => id !== tab.profile.id);
+  assert.equal(state.browsers[other].status, 'open', 'the other tab stays');
+});

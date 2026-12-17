@@ -173,6 +173,10 @@ function start() {
   launcher = new LaunchController({ store, manager, screen });
   holder = new QueueHolder({ store, manager, screen });
   launcher.isHeld = (id) => holder.isHeld(id);
+  // The launcher hides during a batch run and shows the held queues again once it is over.
+  holder.on('finished', () => {
+    if (launcherWindow && !launcherWindow.isDestroyed() && launcherWindow.isMinimized()) launcherWindow.showInactive();
+  });
   holder.on('turn', (id) => {
     if (launcherWindow && !launcherWindow.isDestroyed()) {
       launcherWindow.flashFrame(true);

@@ -160,12 +160,12 @@
         <div class="block-head"><label for="hold-size">Queue batches</label></div>
         <div class="hold-start" id="hold-start">
           <span>Open</span>
-          <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="5" aria-describedby="hold-hint">
-          <span>at a time</span>
+          <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="1" aria-describedby="hold-hint" title="1 at a time is recommended: one big window, one captcha">
+          <span>at a time <span class="hold-rec" id="hold-rec">(1 recommended)</span></span>
           <button type="button" class="btn" id="hold-go">Start</button>
         </div>
         <label class="switch hold-auto"><span>Hold each one by itself once it is in line</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
-        <p class="hint" id="hold-hint">Opens the number of browsers above a few at a time. Solve each one's captcha: once it is in line it is kept alive in the background, light on memory, and a new one opens in its place.</p>
+        <p class="hint" id="hold-hint">Opens the number of browsers above, one at a time is recommended. The launcher gets out of the way while you solve each captcha: once a window is in line it is kept alive in the background, light on memory, and the next one opens in its place.</p>
         <div class="hold-run" id="hold-run" hidden>
           <p class="hold-step" id="hold-step" role="status"></p>
           <p class="hold-say" id="hold-say"></p>

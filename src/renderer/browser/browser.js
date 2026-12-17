@@ -144,10 +144,11 @@ let closedByKey = false;
 function createTab(id) {
   const root = $('tab').content.firstElementChild.cloneNode(true);
   const q = (s) => root.querySelector(s);
-  const view = { root, id, pick: q('.pick'), img: q('img'), letter: q('.letter'), name: q('.name'), who: q('.who'), sound: q('.sound'), data: null };
+  const view = { root, id, pick: q('.pick'), img: q('img'), letter: q('.letter'), name: q('.name'), who: q('.who'), sound: q('.sound'), hold: q('.hold'), data: null };
   view.img.addEventListener('error', () => { view.img.hidden = true; view.letter.hidden = false; });
   view.sound.addEventListener('click', () => run('toggleMute', { id }));
   q('.shut').addEventListener('click', () => { holdWidths(); run('closeTab', { id }); });
+  view.hold.addEventListener('click', () => { holdWidths(); run('holdTab', { id }); });
   // The mouse selects on press (onTabDown). This is for the keyboard and assistive technology.
   view.pick.addEventListener('click', (e) => { if (e.detail === 0) run('selectTab', { id }); });
   view.pick.addEventListener('keydown', (e) => onTabKey(e, id));
@@ -180,6 +181,8 @@ function updateTab(view, tab) {
   const parts = tidyAddress(addressOf(tab.url));
   view.pick.title = [...new Set([who && `Browser: ${who}`, title, parts && parts.sub + parts.domain, note])].filter(Boolean).join('\n');
 
+  // Any web page can be held; the launcher's own pages cannot.
+  view.hold.hidden = !/^https?:/i.test(tab.url ?? '');
   view.sound.hidden = !(tab.audible || tab.muted);
   view.sound.title = tab.muted ? 'Unmute tab' : 'Mute tab';
   setIcon(view.sound, tab.muted ? 'muted' : 'sound');
@@ -273,7 +276,7 @@ new ResizeObserver(showActive).observe(list);
 /* Drag to reorder. Positions are measured once, then only transforms change until the drop. */
 
 function onTabDown(e, view) {
-  if (e.button !== 0 || e.target.closest('.sound, .shut')) return;
+  if (e.button !== 0 || e.target.closest('.sound, .shut, .hold')) return;
   if (view.id !== state.activeId) run('selectTab', { id: view.id });
   drag = { view, pointerId: e.pointerId, startX: e.clientX, x: e.clientX, moving: false };
 }

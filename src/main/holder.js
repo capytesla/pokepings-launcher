@@ -40,7 +40,11 @@ class QueueHolder extends EventEmitter {
     this.timer.unref?.();
     this.autoTimer = setInterval(() => this.autoHold(), AUTO_MS);
     this.autoTimer.unref?.();
-    manager.batch = { info: (id) => this.batchInfo(id), done: () => { this.done().catch((e) => console.error('Batch done failed:', e)); } };
+    manager.batch = {
+      info: (id) => this.batchInfo(id),
+      done: () => { this.done().catch((e) => console.error('Batch done failed:', e)); },
+      hold: (id, tab) => this.holdNow(id, tab),
+    };
   }
 
   /* ---------- holding ---------- */
@@ -50,9 +54,9 @@ class QueueHolder extends EventEmitter {
   get count() { return this.held.size; }
 
   /** Takes the profile's page out of its browser and keeps it running. False when it is not open. */
-  hold(id) {
+  hold(id, tab = null) {
     if (this.held.has(id) || !this.manager.isOpen(id)) return false;
-    const page = this.manager.detach(id);
+    const page = this.manager.detach(id, tab);
     if (!page || !alive(page.wc)) return false;
     const { wc } = page;
     const url = wc.getURL();
@@ -280,6 +284,21 @@ class QueueHolder extends EventEmitter {
     else { this.emit('change'); this.manager.refreshBatch(); }
   }
 
+  /** The Hold button on a tab: that page is held, and if it was part of a batch run the next browser opens. */
+  holdNow(id, tab) {
+    const run = this.run;
+    if (run && !run.finished && run.current.includes(id)) {
+      if (this.hold(id, tab)) {
+        run.current = run.current.filter((other) => other !== id);
+        run.heldIds.push(id);
+        this.emit('change');
+        this.refill();
+      }
+      return;
+    }
+    this.hold(id, tab);
+  }
+
   /** Takes a browser of the run off the screen into the holder. */
   holdFromRun(run, id) {
     if (!this.hold(id)) return false;
@@ -329,6 +348,7 @@ class QueueHolder extends EventEmitter {
     run.finished = true;
     run.current = [];
     this.emit('change');
+    this.emit('finished');
     this.manager.refreshBatch();
   }
 

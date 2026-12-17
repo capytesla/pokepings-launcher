@@ -28,6 +28,7 @@
       $('hold-done').disabled = busy || !open;
       text($('hold-done').lastChild, batch.auto ? 'Hold all on screen now' : 'Done');
     }
+    show($('hold-rec'), size.value !== '1');
     show($('hold-held'), held.length > 0);
     text($('hold-count'), `${plural(held.length, 'queue', 'queues')} held${turns ? `, ${turns} let in` : ''}`);
     $('hold-go').disabled = busy;
@@ -44,10 +45,11 @@
   $('hold-go').addEventListener('click', wrap(async () => {
     const url = await PP.checkLink();
     if (!url) return;
-    const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 5)));
+    const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 1)));
     size.value = String(at);
     await PP.api.startBatch({ url, total: PP.draft.count, size: at, displayId: PP.draft.displayId ?? null, auto: $('hold-auto').checked });
   }));
+  size.addEventListener('input', render);
   $('hold-done').addEventListener('click', wrap(() => PP.api.batchDone()));
   $('hold-stop').addEventListener('click', wrap(() => PP.api.stopBatch()));
   $('hold-drop').addEventListener('click', async () => {

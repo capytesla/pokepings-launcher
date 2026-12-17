@@ -94,6 +94,7 @@ const COMMANDS = {
   toggleMute: (p) => need(shape(p, TAB), 'id'),
   find: (p) => need(shape(p, { text, forward: flag }), 'text'),
   tabMenu: (p) => need(shape(p, TAB), 'id'),
+  holdTab: (p) => need(shape(p, TAB), 'id'),
 };
 for (const name of ['back', 'forward', 'reload', 'stop', 'home', 'findOpen', 'findClose', 'zoomIn', 'zoomOut', 'zoomReset', 'openLauncher', 'appMenu', 'batchDone']) {
   COMMANDS[name] = () => ({});
@@ -263,7 +264,17 @@ function registerIpc({ store, manager, launcher, keeper, updates, holder, getSta
     startBatch: async ([options]) => {
       const given = shape(options, BATCH);
       if (!given.total || !given.size) refuse();
-      await holder.start(given);
+      // Out of the way while the person solves captchas; it comes back when the run is over.
+      const window = getLauncherWindow();
+      const hide = window && !window.isDestroyed() && !process.env.POKEPINGS_KEEP_LAUNCHER;
+      // First, so the browsers open on top instead of behind it.
+      if (hide) window.minimize();
+      try {
+        await holder.start(given);
+      } catch (error) {
+        if (hide && !window.isDestroyed()) window.restore();
+        throw error;
+      }
     },
     batchDone: async () => { await holder.done(); },
     stopBatch: () => { holder.stop(); },

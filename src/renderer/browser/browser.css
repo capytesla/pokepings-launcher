@@ -200,3 +200,9 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 #batch-done .batch-of { padding-left: 7px; border-left: 1px solid rgb(4 33 15 / .3); font-variant-numeric: tabular-nums; opacity: .8; }
 @media (max-width: 900px) { #batch-done .batch-say { display: none; } }
 @media (max-width: 640px) { #batch-done .batch-of { display: none; } }
+
+/* Hold: the tab's page goes on waiting in the background, see the launcher's held queues. */
+.hold { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #3ddc84; }
+.hold svg { width: 14px; height: 14px; }
+.hold:hover { background: rgb(61 220 132 / .16); }
+.tab:not(.active, :hover) .hold { visibility: hidden; }
