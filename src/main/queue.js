@@ -62,8 +62,8 @@ function parseQueue(raw) {
 
   // The waiting room's robot check, before it gives the browser a place in line. Only the person answers it.
   if (/i['’]?m not a robot|verify (?:that )?you are (?:a )?human|confirm you are human/i.test(text)
-    // Costco leaves the solved check's text in the page; a queue ID or the early or in-line page means it is solved.
-    && !/estimated time to enter|you['’]?re early|queue id\s*:?\s*[0-9a-f]{8}-/i.test(text)) return { kind: 'check' };
+    // A robot check still on screen wins over a queue ID or the early page: those can show before it is solved.
+    && !/estimated time to enter/i.test(text)) return { kind: 'check' };
 
   // Let in: the waiting room says so before it sends the browser on to the store.
   if (/\bit['’]?s your turn\b|you['’]?re (?:now )?being redirected|you have \d+ minutes to complete your purchase/i.test(text)

@@ -1,4 +1,7 @@
 {
+  "1.4.1": [
+    "Costco's \"You're early!\" page: browsers there are now held by themselves once you've solved the captcha, and a captcha you haven't solved is never taken for a place in line."
+  ],
   "1.4.0": [
     "Captcha queue: choose how many browsers you want and they open a few at a time. Solve each captcha, and once a browser is in line it is kept alive in the background while the next one opens.",
     "Held queues show up as tiles with the waiting room's time, its progress bar (with a hot dog) and how long you have held them. The closest ones sort to the top.",

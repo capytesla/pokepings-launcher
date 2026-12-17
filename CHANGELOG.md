@@ -4,6 +4,10 @@ Changes that matter to people using the app, newest first. Versions follow [Sema
 
 Every release notes the Electron version it was built with, because that decides which Chromium security fixes it has.
 
+## 1.4.1 - 2026-12-17
+
+- Costco's "You're early!" page: browsers there are now held by themselves once you've solved the captcha, and a captcha you haven't solved is never taken for a place in line.
+
 ## 1.4.0 - 2026-12-17
 
 - Captcha queue: choose how many browsers you want and they open a few at a time. Solve each captcha, and once a browser is in line it is kept alive in the background while the next one opens.
