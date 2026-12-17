@@ -145,28 +145,28 @@
         <p class="error" id="count-error" role="alert" hidden></p>
       </div>
 
-      <fieldset class="block">
-        <legend class="block-head">Layout</legend>
-        <div class="layouts" id="layouts">
-          <label title="Recommended. One window, and every tab is a browser of its own, with its own logins"><input type="radio" name="layout" value="tabs" aria-describedby="tabs-hint"><svg class="plan" aria-hidden="true"></svg><span>Tabs</span></label>
-          <label title="Every window full screen, one on top of the other"><input type="radio" name="layout" value="stack"><svg class="plan" aria-hidden="true"></svg><span>Stack</span></label>
-          <label title="Side by side, filling the screen"><input type="radio" name="layout" value="grid"><svg class="plan" aria-hidden="true"></svg><span>Grid</span></label>
-          <label title="Stepped, so every tab strip can be clicked"><input type="radio" name="layout" value="cascade"><svg class="plan" aria-hidden="true"></svg><span>Cascade</span></label>
+      <section class="block queue" id="hold-block" aria-labelledby="hold-title">
+        <div class="queue-head">
+          <h2 id="hold-title">Captcha queue</h2>
+          <p>You solve the captchas, it keeps the queues</p>
         </div>
-        <p class="hint" id="tabs-hint"><strong>Tabs</strong> is recommended: one window instead of dozens, and every tab still keeps its own logins.</p>
-      </fieldset>
-
-      <div class="block hold" id="hold-block">
-        <div class="block-head"><label for="hold-size">Queue batches</label></div>
-        <div class="hold-start" id="hold-start">
-          <span>Open</span>
-          <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="1" aria-describedby="hold-hint" title="1 at a time is recommended: one big window, one captcha">
-          <span>at a time <span class="hold-rec" id="hold-rec">(1 recommended)</span></span>
-          <button type="button" class="btn" id="hold-go">Start</button>
-          <button type="button" class="text-btn" id="hold-cookies" title="Clears the cookies of every browser, so each joins the queue as a new visitor. Held queues keep theirs.">Clear all cookies</button>
+        <div class="queue-start" id="hold-start">
+          <div class="queue-row">
+            <label for="hold-size">Windows at a time</label>
+            <div class="queue-step">
+              <button type="button" class="icon-btn" id="hold-less" aria-label="One fewer at a time"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+              <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="4">
+              <button type="button" class="icon-btn" id="hold-more" aria-label="One more at a time"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+          <p class="queue-rec" id="hold-rec">4 is recommended</p>
+          <button type="button" class="queue-go" id="hold-go">Start queue</button>
+          <div class="queue-opts">
+            <label class="switch" title="Each window is held in the background by itself once it is in line, and the next one opens"><span>Auto-hold</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
+            <button type="button" class="text-btn" id="hold-cookies" title="Clears the cookies of every browser, so each joins the queue as a new visitor. Held queues keep theirs.">Clear cookies</button>
+          </div>
         </div>
-        <label class="switch hold-auto"><span>Hold each one by itself once it is in line</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
-        <p class="hint" id="hold-hint">Opens the number of browsers above, one at a time is recommended. The launcher gets out of the way while you solve each captcha: once a window is in line it is kept alive in the background, light on memory, and the next one opens in its place.</p>
+        <p class="hint" id="hold-hint" hidden></p>
         <div class="hold-run" id="hold-run" hidden>
           <p class="hold-step" id="hold-step" role="status"></p>
           <p class="hold-say" id="hold-say"></p>
@@ -180,7 +180,18 @@
           <button type="button" class="text-btn" id="hold-drop">Drop all</button>
         </div>
         <p class="error" id="hold-error" role="alert" hidden></p>
-      </div>
+      </section>
+
+      <fieldset class="block">
+        <legend class="block-head">Layout</legend>
+        <div class="layouts" id="layouts">
+          <label title="Recommended. One window, and every tab is a browser of its own, with its own logins"><input type="radio" name="layout" value="tabs" aria-describedby="tabs-hint"><svg class="plan" aria-hidden="true"></svg><span>Tabs</span></label>
+          <label title="Every window full screen, one on top of the other"><input type="radio" name="layout" value="stack"><svg class="plan" aria-hidden="true"></svg><span>Stack</span></label>
+          <label title="Side by side, filling the screen"><input type="radio" name="layout" value="grid"><svg class="plan" aria-hidden="true"></svg><span>Grid</span></label>
+          <label title="Stepped, so every tab strip can be clicked"><input type="radio" name="layout" value="cascade"><svg class="plan" aria-hidden="true"></svg><span>Cascade</span></label>
+        </div>
+        <p class="hint" id="tabs-hint"><strong>Tabs</strong> is recommended: one window instead of dozens, and every tab still keeps its own logins.</p>
+      </fieldset>
 
       <div class="block" id="display-block" hidden>
         <div class="block-head"><label for="display">Monitor</label></div>

@@ -15,7 +15,6 @@
     const turns = held.filter((b) => b.turn).length;
     show($('hold-start'), !running);
     show($('hold-auto').closest('label'), !running);
-    show($('hold-hint'), !running && !held.length);
     show($('hold-run'), running);
     if (running) {
       text($('hold-step'), `${batch.held} of ${batch.total} held`);
@@ -28,7 +27,9 @@
       $('hold-done').disabled = busy || !open;
       text($('hold-done').lastChild, batch.auto ? 'Hold all on screen now' : 'Done');
     }
-    show($('hold-rec'), size.value !== '1');
+    show($('hold-rec'), !running);
+    $('hold-rec').classList.toggle('off', size.value !== '4');
+    text($('hold-go'), `Start queue · ${plural(PP.draft.count, 'browser', 'browsers')}`);
     show($('hold-held'), held.length > 0);
     text($('hold-count'), `${plural(held.length, 'queue', 'queues')} held${turns ? `, ${turns} let in` : ''}`);
     $('hold-go').disabled = busy;
@@ -45,11 +46,14 @@
   $('hold-go').addEventListener('click', wrap(async () => {
     const url = await PP.checkLink();
     if (!url) return;
-    const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 1)));
+    const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 4)));
     size.value = String(at);
     await PP.api.startBatch({ url, total: PP.draft.count, size: at, displayId: PP.draft.displayId ?? null, auto: $('hold-auto').checked });
   }));
   size.addEventListener('input', render);
+  const step = (by) => () => { size.value = String(Math.max(1, Math.min(12, (Number(size.value) || 4) + by))); render(); };
+  $('hold-less').addEventListener('click', step(-1));
+  $('hold-more').addEventListener('click', step(1));
   $('hold-done').addEventListener('click', wrap(() => PP.api.batchDone()));
   $('hold-stop').addEventListener('click', wrap(() => PP.api.stopBatch()));
   $('hold-cookies').addEventListener('click', async (e) => {
