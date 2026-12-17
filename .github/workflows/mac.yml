@@ -25,6 +25,9 @@ jobs:
       - run: npm test
       - name: Build the Mac app (dmg and zip, Apple silicon and Intel)
         run: npx electron-builder --mac --publish never
+      # The Mac app's update check reads latest-mac.yml from the release; without it, it never hears of a new version.
+      - name: The update file is there
+        run: test -f dist/latest-mac.yml && cat dist/latest-mac.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
@@ -33,3 +36,4 @@ jobs:
           path: |
             dist/PokePings-Launcher-*.dmg
             dist/PokePings-Launcher-*-mac.zip
+            dist/latest-mac.yml

@@ -249,3 +249,24 @@ scenario('closing a queue window by hand holds it again instead of losing it', a
   await app.call('dropHeld', id);
   await app.untilState('gone', (s) => s.browsers[id]?.status !== 'held');
 });
+
+scenario('quitting with a held queue asks first, and keeping the app running keeps the queue', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('launch', { url: site.url('/live/q?after=600'), count: 1, layout: 'stack', displayId: null });
+  await until('one window', () => app.browsers(), (l) => l.length === 1);
+  const id = Object.keys((await app.state()).browsers)[0];
+  await app.call('holdBrowser', id);
+  await app.untilState('held', (s) => s.browsers[id]?.status === 'held');
+  // The question is a native dialog: answered here with "Keep the app running".
+  await app.main(({ app: electronApp, dialog }) => {
+    globalThis.asked = [];
+    dialog.showMessageBoxSync = (_w, options) => { globalThis.asked.push((options ?? _w).message); return 1; };
+    electronApp.quit();
+  });
+  await new Promise((r) => setTimeout(r, 800));
+  const asked = await app.main(() => globalThis.asked);
+  assert.match(asked[0], /lose 1 held queue/);
+  assert.equal((await app.state()).browsers[id]?.status, 'held', 'still held, the app kept running');
+  await app.main(({ dialog }) => { dialog.showMessageBoxSync = () => 0; }); // so the test can end the app
+});

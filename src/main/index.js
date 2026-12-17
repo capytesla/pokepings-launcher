@@ -9,6 +9,7 @@ else if (process.env.PORTABLE_EXECUTABLE_DIR) app.setPath('userData', path.join(
 
 const { Store } = require('./store');
 const { WhatsNew } = require('./whatsnew');
+const { freeBytes } = require('./memory');
 const fs = require('node:fs');
 const { BrowserManager } = require('./browser/manager');
 const { LaunchController } = require('./launch');
@@ -61,7 +62,7 @@ function getState() {
     })),
     memory: {
       totalMB: Math.round(os.totalmem() / 1048576),
-      freeMB: Math.round(os.freemem() / 1048576),
+      freeMB: Math.round(freeBytes() / 1048576),
       perBrowserMB: MB_PER_BROWSER,
     },
   };
@@ -245,7 +246,21 @@ app.on('window-all-closed', () => {
 });
 // A Mac: clicking the Dock icon with no window open brings the launcher back.
 app.on('activate', () => { if (manager && BaseWindow.getAllWindows().length === 0) showLauncher(); });
-app.on('before-quit', () => {
+// Quitting (Cmd+Q on a Mac, the app menu, an update) ends held queues too: it asks first, like closing the launcher.
+let quitConfirmed = false;
+app.on('before-quit', (event) => {
+  if (!quitConfirmed && holder?.count) {
+    const answer = dialog.showMessageBoxSync(launcherWindow && !launcherWindow.isDestroyed() ? launcherWindow : undefined, {
+      type: 'warning', title: 'PokePings Launcher', noLink: true, defaultId: 1, cancelId: 1,
+      message: `Quit and lose ${holder.count} held ${holder.count === 1 ? 'queue' : 'queues'}?`,
+      detail: 'Held queues only stay alive while the app is running.',
+      buttons: ['Quit and lose them', 'Keep the app running'],
+    });
+    if (answer === 1) { event.preventDefault(); showLauncher(); return; }
+    holder.dropAll();
+  }
+  quitConfirmed = true;
+  require('./browser/window').markQuitting();
   if (!keeper) return;
   launcher.cancel();
   store.flush();

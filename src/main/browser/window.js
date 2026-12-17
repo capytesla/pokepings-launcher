@@ -7,8 +7,9 @@ const { isWatched, readQueue, READ_PAGE } = require('../queue');
 
 const TAB_STRIP_HEIGHT = 40;
 // Quitting closes every window for good; only the person closing one holds its queues.
+// Set by index.js once a quit is going ahead (the person may still cancel it when queues are held).
 let quitting = false;
-app?.on?.('before-quit', () => { quitting = true; });
+function markQuitting() { quitting = true; }
 const CHROME_HEIGHT = 84;
 const MIN_WIDTH = 400;
 const MIN_HEIGHT = 300;
@@ -1310,6 +1311,7 @@ const COMMANDS = {
 };
 
 module.exports = {
+  markQuitting,
   BrowserWindowView, CHROME_HEIGHT, NEW_TAB,
   isAllowedUrl, isAllowedFromPage, errorPageUrl, realUrl, nextZoom, shortcutFor, fitBounds, restoredBounds,
 };
