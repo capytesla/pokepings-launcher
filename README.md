@@ -85,6 +85,7 @@ Other things you can do:
 - Clear the saved data of a browser, or remove the browser.
 - In the Tabs layout, jump to a browser by its number: type it into the box in the window's top-left corner and press Enter, or use the arrows either side (hold one to go faster).
 - See queue waits at a glance. When a browser is in a Costco waiting room, its tile in the launcher shows the site's estimated time to enter (such as "20 minutes" or "more than an hour"), or counts down to when the queue opens. The app only reads the text the page shows; it never clicks, refreshes or changes your place in the queue.
+- Hold Costco queues with the captcha queue: browsers open a few at a time, you solve each captcha, and every browser that gets in line is kept alive in the background with its wait, progress and a sound when it lets you in. Click one to open it, exactly where it was.
 - Export your setup to a file and import it on another PC. The file has your settings, saved links and the names, colours and links of your browsers. It never has logins or cookies.
 
 If the app or your PC shuts down while browsers are open, the app offers to open them again the next time you start it. You can also set it to do this every time.

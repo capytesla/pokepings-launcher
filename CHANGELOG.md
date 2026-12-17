@@ -4,6 +4,16 @@ Changes that matter to people using the app, newest first. Versions follow [Sema
 
 Every release notes the Electron version it was built with, because that decides which Chromium security fixes it has.
 
+## 1.4.0 - 2026-12-17
+
+- Captcha queue: choose how many browsers you want and they open a few at a time. Solve each captcha, and once a browser is in line it is kept alive in the background while the next one opens.
+- Held queues show up as tiles with the waiting room's time, its progress bar (with a hot dog) and how long you have held them. The closest ones sort to the top.
+- Click a held queue to open it in a full browser, exactly where it was. You can also copy its queue link or open it in your normal browser.
+- A soft sound when a queue is almost through, and a chime plus a Windows notification when it lets you in.
+- A Hold button on every tab, and closing a queue browser now puts it back into holding instead of losing it.
+- Clear cookies: one click gives every browser a fresh start in the queue. Held queues keep theirs.
+- The launcher gets out of the way while you solve captchas, and queues far back in line use less of your PC.
+
 ## 1.3.0 - 2026-12-16
 
 - **Queue times on the tiles.** When a browser is in a Costco waiting room (costco.com, costco.ca or costco.co.uk), its tile shows the estimated time to enter, such as "20 minutes" or "more than an hour", or counts down to when the queue opens. The app only reads what the page shows. It never clicks, refreshes or changes your place in the queue.
