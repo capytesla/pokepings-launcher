@@ -537,34 +537,31 @@ dialog[open] { animation: rise .16s var(--ease); }
 .tile[data-near] { border-color: #ffb35c; }
 .tile[data-near] .orb { border-style: solid; border-color: #ffb35c; }
 
-/* ---- Captcha queue: the main card of the panel ---- */
-.queue {
-  display: grid; gap: 12px; padding: 16px; border-radius: 14px;
-  background: color-mix(in srgb, var(--purple) 14%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--purple) 45%, transparent);
-}
-.queue-head h2 { font-size: 15px; font-weight: 700; color: var(--text); }
-.queue-head p { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
-.queue-start { display: grid; gap: 10px; }
+/* ---- Captcha queue: the first thing in the panel after the count ---- */
+.queue { display: grid; gap: 14px; }
+.queue .block-head { margin-bottom: -4px; }
+.queue h2 { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.queue-start { display: grid; gap: 14px; }
 .queue-start[hidden] { display: none; }
-.queue-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text); }
-.queue-step { display: flex; align-items: center; gap: 4px; }
-.queue-step .icon-btn { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; }
-.queue-step .field.tiny { width: 44px; height: 28px; padding: 0; text-align: center; font-weight: 600; appearance: textfield; }
-.queue-step .field.tiny::-webkit-inner-spin-button { appearance: none; }
-.queue-rec { margin-top: -6px; text-align: right; font-size: 12px; color: var(--muted); }
-.queue-rec.off { color: var(--ping); }
-.queue-go {
-  height: 42px; border: 0; border-radius: 10px; background: var(--ping); color: var(--on-ping);
-  font-size: 14px; font-weight: 700; transition: filter .12s var(--ease);
+.queue-size { margin: 0; padding: 0; border: 0; min-width: 0; }
+.queue-size legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-size: 12.5px; }
+.queue-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.queue-picks label {
+  position: relative; display: grid; place-items: center; height: 34px;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--muted); cursor: pointer;
+  font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background-color .12s var(--ease), border-color .12s var(--ease), color .12s var(--ease);
 }
-.queue-go:hover { filter: brightness(1.08); }
-.queue-go:active { scale: .99; }
-.queue-go:disabled { opacity: .5; cursor: default; filter: none; }
-.queue-opts { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
-.queue-opts .switch { gap: 10px; }
-.queue .hold-held { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--purple) 30%, transparent); }
-.queue-opts .switch span, .queue-opts .text-btn, .queue-head p { white-space: nowrap; }
+.queue-picks label:hover { border-color: var(--line-strong); color: var(--text); }
+.queue-picks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.queue-picks label:has(:checked) { border-color: var(--lavender); background: var(--surface-2); color: var(--text); }
+.queue-picks label:has(:focus-visible) { outline: 2px solid var(--lavender); outline-offset: 2px; }
+/* "4 is best" sits under the 4. */
+.queue-best { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.queue-best span { grid-column: 3 / span 3; text-align: center; color: var(--dim); font-size: 11.5px; }
+.queue .switch { font-size: 13px; color: var(--text); }
+.queue-go { height: 44px; font-size: 14.5px; }
+.queue .hold-held { padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 
 /* ---- What's new ---- */
 .whats-new { width: min(520px, calc(100vw - 48px)); }

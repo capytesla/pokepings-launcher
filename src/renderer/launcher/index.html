@@ -147,25 +147,18 @@
       </div>
 
       <section class="block queue" id="hold-block" aria-labelledby="hold-title">
-        <div class="queue-head">
+        <div class="block-head">
           <h2 id="hold-title">Captcha queue</h2>
-          <p>You solve the captchas, it keeps the queues</p>
+          <button type="button" class="text-btn" id="hold-cookies" title="Clears the cookies of every browser, so each joins the queue as a new visitor. Held queues keep theirs.">Clear cookies</button>
         </div>
         <div class="queue-start" id="hold-start">
-          <div class="queue-row">
-            <label for="hold-size">Windows at a time</label>
-            <div class="queue-step">
-              <button type="button" class="icon-btn" id="hold-less" aria-label="One fewer at a time"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
-              <input class="field tiny" id="hold-size" type="number" min="1" max="12" value="4">
-              <button type="button" class="icon-btn" id="hold-more" aria-label="One more at a time"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
-            </div>
-          </div>
-          <p class="queue-rec" id="hold-rec">4 is recommended</p>
-          <button type="button" class="queue-go" id="hold-go">Start queue</button>
-          <div class="queue-opts">
-            <label class="switch" title="Each window is held in the background by itself once it is in line, and the next one opens"><span>Auto-hold</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
-            <button type="button" class="text-btn" id="hold-cookies" title="Clears the cookies of every browser, so each joins the queue as a new visitor. Held queues keep theirs.">Clear cookies</button>
-          </div>
+          <fieldset class="queue-size">
+            <legend>Windows at a time</legend>
+            <div class="queue-picks" id="hold-picks"><label><input type="radio" name="hold-size" value="1"><span>1</span></label><label><input type="radio" name="hold-size" value="2"><span>2</span></label><label><input type="radio" name="hold-size" value="3"><span>3</span></label><label class="best"><input type="radio" name="hold-size" value="4" checked><span>4</span></label><label><input type="radio" name="hold-size" value="6"><span>6</span></label><label><input type="radio" name="hold-size" value="8"><span>8</span></label></div>
+            <p class="queue-best"><span>4 is best</span></p>
+          </fieldset>
+          <label class="switch"><span>Hold each one once it's in line</span><input type="checkbox" role="switch" id="hold-auto" checked></label>
+          <button type="button" class="launch queue-go" id="hold-go">Start queue</button>
         </div>
         <p class="hint" id="hold-hint" hidden></p>
         <div class="hold-run" id="hold-run" hidden>

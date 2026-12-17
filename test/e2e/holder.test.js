@@ -107,7 +107,7 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   await app.call('saveSettings', { delayMs: 0, count: 2 });
   const page = await app.launcher();
   await page.fill('#link', site.url('/queue/wait?text=5%20minutes'));
-  await page.fill('#hold-size', '1');
+  await page.check('input[name="hold-size"][value="1"]');
   await page.uncheck('#hold-auto');
   await page.click('#hold-go');
   await page.waitForSelector('#hold-run:not([hidden])');
@@ -224,6 +224,7 @@ scenario('Clear all cookies empties every browser but the held ones', async ({ s
   await app.untilState('held', (s) => s.browsers[ids[0]]?.status === 'held');
   const page = await app.launcher();
   await page.click('#hold-cookies');
+  await page.click('#confirm-yes'); // it asks first
   await until('cleared', () => page.textContent('#hold-cookies'), (t) => t === 'Cookies cleared');
   assert.equal(await jar(ids[0]), 1, 'the held queue keeps its cookies');
   for (const id of ids.slice(1)) assert.equal(await jar(id), 0);

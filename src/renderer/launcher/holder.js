@@ -3,7 +3,7 @@
 (() => {
   const { $, text, show } = PP;
   const error = $('hold-error');
-  const size = $('hold-size');
+  const sizeOf = () => Number(document.querySelector('input[name="hold-size"]:checked')?.value) || 4;
   let busy = false;
 
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -27,8 +27,6 @@
       $('hold-done').disabled = busy || !open;
       text($('hold-done').lastChild, batch.auto ? 'Hold all on screen now' : 'Done');
     }
-    show($('hold-rec'), !running);
-    $('hold-rec').classList.toggle('off', size.value !== '4');
     text($('hold-go'), `Start queue · ${plural(PP.draft.count, 'browser', 'browsers')}`);
     show($('hold-held'), held.length > 0);
     text($('hold-count'), `${plural(held.length, 'queue', 'queues')} held${turns ? `, ${turns} let in` : ''}`);
@@ -46,18 +44,17 @@
   $('hold-go').addEventListener('click', wrap(async () => {
     const url = await PP.checkLink();
     if (!url) return;
-    const at = Math.max(1, Math.min(12, Math.round(Number(size.value) || 4)));
-    size.value = String(at);
+    const at = sizeOf();
     await PP.api.startBatch({ url, total: PP.draft.count, size: at, displayId: PP.draft.displayId ?? null, auto: $('hold-auto').checked });
   }));
-  size.addEventListener('input', render);
-  const step = (by) => () => { size.value = String(Math.max(1, Math.min(12, (Number(size.value) || 4) + by))); render(); };
-  $('hold-less').addEventListener('click', step(-1));
-  $('hold-more').addEventListener('click', step(1));
   $('hold-done').addEventListener('click', wrap(() => PP.api.batchDone()));
   $('hold-stop').addEventListener('click', wrap(() => PP.api.stopBatch()));
   $('hold-cookies').addEventListener('click', async (e) => {
     const button = e.currentTarget;
+    const held = Object.values(PP.state.browsers).filter((b) => b.status === 'held').length;
+    if (!await PP.confirm('Clear all cookies?',
+      `Every browser starts fresh in the queue and is signed out of every site.${held ? ` Your ${plural(held, 'held queue keeps', 'held queues keep')} theirs.` : ''}`,
+      'Clear cookies')) return;
     button.disabled = true;
     try {
       const { cleared, skipped } = await PP.api.clearAllCookies();
