@@ -111,7 +111,7 @@ function userMessage(error) {
   return message.length > 0 && message.length <= 300 && !message.includes('\n') && /[.?]$/.test(message) ? message : null;
 }
 
-function registerIpc({ store, manager, launcher, keeper, updates, holder, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData }) {
+function registerIpc({ store, manager, launcher, keeper, updates, holder, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData, clearAllCookies }) {
   /* ---- Who is calling ---- */
 
   function fromMainFrameOf(event, file) {
@@ -281,6 +281,7 @@ function registerIpc({ store, manager, launcher, keeper, updates, holder, getSta
     showHeld: async ([profileId]) => { await holder.show(existing(id(profileId)).id); },
     dropHeld: ([profileId]) => { holder.drop(id(profileId)); },
     dropAllHeld: () => { holder.dropAll(); },
+    clearAllCookies: () => clearAllCookies(),
     copyHeldLink: ([profileId]) => {
       const url = holder.linkOf(id(profileId)) ?? refuse('That queue is no longer held.');
       clipboard.writeText(url);

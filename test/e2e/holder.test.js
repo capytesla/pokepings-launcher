@@ -208,3 +208,23 @@ scenario("a tab's Hold button holds that browser's page, in a batch or not", asy
   const other = Object.keys(state.browsers).find((id) => id !== tab.profile.id);
   assert.equal(state.browsers[other].status, 'open', 'the other tab stays');
 });
+
+scenario('Clear all cookies empties every browser but the held ones', async ({ start, site }) => {
+  const app = await start();
+  await app.call('saveSettings', { delayMs: 0 });
+  await app.call('createProfiles', 3);
+  const ids = (await app.state()).profiles.map((p) => p.id);
+  const jar = (id) => app.main(async ({ session }, id) => (await session.fromPartition(`persist:pp-${id}`).cookies.get({})).length, id);
+  for (const id of ids) {
+    await app.main(({ session }, id) => session.fromPartition(`persist:pp-${id}`).cookies.set({ url: 'https://www.costco.com', name: 'QueueITAccepted', value: 'x', expirationDate: Date.now() / 1000 + 3600 }), id);
+  }
+  await app.call('openBrowser', ids[0]);
+  await app.untilState('open', (s) => s.browsers[ids[0]]?.status === 'open');
+  await app.call('holdBrowser', ids[0]);
+  await app.untilState('held', (s) => s.browsers[ids[0]]?.status === 'held');
+  const page = await app.launcher();
+  await page.click('#hold-cookies');
+  await until('cleared', () => page.textContent('#hold-cookies'), (t) => t === 'Cookies cleared');
+  assert.equal(await jar(ids[0]), 1, 'the held queue keeps its cookies');
+  for (const id of ids.slice(1)) assert.equal(await jar(id), 0);
+});

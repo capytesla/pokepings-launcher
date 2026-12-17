@@ -114,6 +114,16 @@ function showLauncher() {
 let wiping = null;
 const WIPE_AT_ONCE = 8;
 
+/**
+ * Cookies only, in every browser at once; sign-ins go with them. Held queues are left alone: their page still needs
+ * its cookies when the queue lets it in.
+ */
+async function clearAllCookies() {
+  const ids = store.profiles.map((p) => p.id).filter((id) => !holder.isHeld(id));
+  await Promise.all(ids.map((id) => session.fromPartition(`persist:pp-${id}`).clearStorageData({ storages: ['cookies'] })));
+  return { cleared: ids.length, skipped: store.profiles.length - ids.length };
+}
+
 async function clearProfileData(ids) {
   if (!ids.length) return;
   wiping = { total: ids.length, done: [] };
@@ -196,7 +206,7 @@ function start() {
   updates = new Updates({ app, store, shell });
 
   registerIpc({
-    store, manager, launcher, keeper, updates, holder, getState, pushState, clearProfileData, shell, dialog,
+    store, manager, launcher, keeper, updates, holder, getState, pushState, clearProfileData, clearAllCookies, shell, dialog,
     getLauncherWindow: () => launcherWindow,
   });
   for (const source of [store, manager, launcher, updates, holder]) source.on(source === manager ? 'changed' : 'change', pushState);

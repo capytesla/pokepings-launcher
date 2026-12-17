@@ -52,6 +52,16 @@
   size.addEventListener('input', render);
   $('hold-done').addEventListener('click', wrap(() => PP.api.batchDone()));
   $('hold-stop').addEventListener('click', wrap(() => PP.api.stopBatch()));
+  $('hold-cookies').addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      const { cleared, skipped } = await PP.api.clearAllCookies();
+      PP.say(`Cookies cleared in ${plural(cleared, 'browser', 'browsers')}${skipped ? `, ${skipped} held kept theirs` : ''}`);
+      button.textContent = 'Cookies cleared';
+      setTimeout(() => { button.textContent = 'Clear all cookies'; }, 2500);
+    } catch (err) { error(err); } finally { button.disabled = false; }
+  });
   $('hold-drop').addEventListener('click', async () => {
     const held = Object.values(PP.state.browsers).filter((b) => b.status === 'held').length;
     if (!await PP.confirm(`Drop ${plural(held, 'held queue', 'held queues')}?`,

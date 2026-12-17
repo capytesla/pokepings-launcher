@@ -140,7 +140,7 @@ test('the preloads expose exactly the contract and nothing of Electron', () => {
     'reloadBrowser', 'closeAll', 'reloadAll', 'navigateAll', 'focusAll', 'arrange', 'restoreSession', 'dismissSession',
     'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
     'checkUpdates', 'installUpdate', 'openDownloadPage',
-    'startBatch', 'batchDone', 'stopBatch', 'clearBatch', 'holdBrowser', 'showHeld', 'dropHeld', 'dropAllHeld', 'copyHeldLink', 'openHeldExternal'];
+    'startBatch', 'batchDone', 'stopBatch', 'clearBatch', 'holdBrowser', 'showHeld', 'dropHeld', 'dropAllHeld', 'copyHeldLink', 'openHeldExternal', 'clearAllCookies'];
   assert.deepEqual(Object.keys(pokepings).sort(), contract.sort());
   assert.deepEqual(Object.keys(browserUI).sort(), ['command', 'getState', 'onFocusAddress', 'onState']);
   for (const api of [pokepings, browserUI]) for (const value of Object.values(api)) assert.equal(typeof value, 'function');
