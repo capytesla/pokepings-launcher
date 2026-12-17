@@ -565,3 +565,11 @@ dialog[open] { animation: rise .16s var(--ease); }
 .queue-opts .switch { gap: 10px; }
 .queue .hold-held { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--purple) 30%, transparent); }
 .queue-opts .switch span, .queue-opts .text-btn, .queue-head p { white-space: nowrap; }
+
+/* ---- What's new ---- */
+.whats-new { width: min(520px, calc(100vw - 48px)); }
+#whats-new-list { display: grid; gap: 14px; max-height: min(60vh, 460px); overflow-y: auto; margin: 12px 0 4px; }
+#whats-new-list h2 { font-size: 13px; font-weight: 700; color: var(--ping); }
+#whats-new-list ul { display: grid; gap: 8px; margin: 6px 0 0; padding-left: 18px; color: var(--text); font-size: 13.5px; line-height: 20px; }
+.whats-new .btn.whats-new-ok { background: var(--ping); border-color: transparent; color: var(--on-ping); font-weight: 700; }
+#whats-new-list li { list-style: disc; }

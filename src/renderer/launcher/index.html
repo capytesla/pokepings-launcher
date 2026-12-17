@@ -13,6 +13,7 @@
 <script defer src="panel.js"></script>
 <script defer src="profiles.js"></script>
 <script defer src="holder.js"></script>
+<script defer src="whatsnew.js"></script>
 <script defer src="launcher.js"></script>
 </head>
 <body>
@@ -260,6 +261,16 @@
     <div class="dialog-actions">
       <button class="btn" value="no" autofocus>Cancel</button>
       <button class="btn solid-danger" value="yes" id="confirm-yes"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="whats-new" class="whats-new" aria-labelledby="whats-new-title">
+  <form method="dialog">
+    <h1 id="whats-new-title">What's new</h1>
+    <div id="whats-new-list"></div>
+    <div class="dialog-actions">
+      <button class="btn whats-new-ok" value="ok" autofocus>Got it</button>
     </div>
   </form>
 </dialog>

@@ -11,6 +11,7 @@
     renderRecover();
     renderUpdate();
     PP.renderHold?.();
+  PP.renderWhatsNew?.();
   };
 
   /* ---- Views: Profiles takes the place of the board, Settings the place of the launch controls ---- */

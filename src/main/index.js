@@ -8,6 +8,8 @@ if (process.env.POKEPINGS_DATA_DIR) app.setPath('userData', path.resolve(process
 else if (process.env.PORTABLE_EXECUTABLE_DIR) app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'PokePings Launcher Data'));
 
 const { Store } = require('./store');
+const { WhatsNew } = require('./whatsnew');
+const fs = require('node:fs');
 const { BrowserManager } = require('./browser/manager');
 const { LaunchController } = require('./launch');
 const { SessionKeeper } = require('./session-keeper');
@@ -21,7 +23,7 @@ const internalPages = require('./internal-pages');
 const MB_PER_BROWSER = 220;
 
 let launcherWindow = null;
-let store, manager, launcher, keeper, updates, holder;
+let store, manager, launcher, keeper, updates, holder, whatsNew;
 let pushTimer = null;
 
 if (!app.requestSingleInstanceLock()) {
@@ -52,6 +54,7 @@ function getState() {
     recoverable: keeper.previous ? { count: keeper.previous.count, at: keeper.previous.at } : null,
     wiping: wiping && { total: wiping.total, done: [...wiping.done] },
     update: { ...updates.state, supported: updates.supported },
+    whatsNew: whatsNew?.pending ?? null,
     displays: screen.getAllDisplays().map((d, i) => ({
       id: d.id, label: d.label || `Monitor ${i + 1}`, primary: d.id === primary,
       width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor),
@@ -169,8 +172,10 @@ function keepCookiesOnDisk(ses) {
 
 function start() {
   app.setAppUserModelId('com.pokepings.launcher');
+  const existing = fs.existsSync(path.join(app.getPath('userData'), 'launcher.json'));
   store = new Store(app.getPath('userData'));
   store.load();
+  whatsNew = new WhatsNew({ dir: app.getPath('userData'), version: app.getVersion(), existing });
   manager = new BrowserManager({
     store,
     prepareSession(ses) {
@@ -206,7 +211,7 @@ function start() {
   updates = new Updates({ app, store, shell });
 
   registerIpc({
-    store, manager, launcher, keeper, updates, holder, getState, pushState, clearProfileData, clearAllCookies, shell, dialog,
+    store, manager, launcher, keeper, updates, holder, whatsNew, getState, pushState, clearProfileData, clearAllCookies, shell, dialog,
     getLauncherWindow: () => launcherWindow,
   });
   for (const source of [store, manager, launcher, updates, holder]) source.on(source === manager ? 'changed' : 'change', pushState);

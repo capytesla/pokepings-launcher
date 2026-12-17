@@ -1,0 +1,15 @@
+{
+  "1.4.0": [
+    "Captcha queue: choose how many browsers you want and they open a few at a time. Solve each captcha, and once a browser is in line it is kept alive in the background while the next one opens.",
+    "Held queues show up as tiles with the waiting room's time, its progress bar (with a hot dog) and how long you have held them. The closest ones sort to the top.",
+    "Click a held queue to open it in a full browser, exactly where it was. You can also copy its queue link or open it in your normal browser.",
+    "A soft sound when a queue is almost through, and a chime plus a Windows notification when it lets you in.",
+    "A Hold button on every tab, and closing a queue browser now puts it back into holding instead of losing it.",
+    "Clear cookies: one click gives every browser a fresh start in the queue. Held queues keep theirs.",
+    "The launcher gets out of the way while you solve captchas, and queues far back in line use less of your PC."
+  ],
+  "1.3.0": [
+    "Queue times on the tiles: when a browser is in a Costco waiting room, its tile shows the estimated time to enter, or counts down to when the queue opens.",
+    "Jump to a browser by number in the Tabs layout: type a number in the window's top-left box and press Enter."
+  ]
+}

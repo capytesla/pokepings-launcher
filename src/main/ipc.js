@@ -111,7 +111,7 @@ function userMessage(error) {
   return message.length > 0 && message.length <= 300 && !message.includes('\n') && /[.?]$/.test(message) ? message : null;
 }
 
-function registerIpc({ store, manager, launcher, keeper, updates, holder, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData, clearAllCookies }) {
+function registerIpc({ store, manager, launcher, keeper, updates, holder, getState, pushState, getLauncherWindow, dialog, shell, clearProfileData, clearAllCookies, whatsNew }) {
   /* ---- Who is calling ---- */
 
   function fromMainFrameOf(event, file) {
@@ -306,6 +306,7 @@ function registerIpc({ store, manager, launcher, keeper, updates, holder, getSta
 
     restoreSession: async () => { await keeper.restorePrevious((windows) => launcher.restore(windows)); },
     dismissSession: () => { keeper.discardPrevious(); },
+    dismissWhatsNew: () => { whatsNew?.dismiss(); pushState(); },
 
     exportSetup: async (_args, window) => {
       const { canceled, filePath } = await dialog.showSaveDialog(window, {

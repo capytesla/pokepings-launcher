@@ -7,7 +7,7 @@ const METHODS = [
   'createProfiles', 'updateProfile', 'removeProfiles', 'reorderProfiles', 'clearProfileData',
   'openBrowser', 'focusBrowser', 'closeBrowser', 'reloadBrowser',
   'closeAll', 'reloadAll', 'navigateAll', 'focusAll', 'arrange',
-  'restoreSession', 'dismissSession',
+  'restoreSession', 'dismissSession', 'dismissWhatsNew',
   'exportSetup', 'importSetup', 'openDataFolder', 'openExternal',
   'checkUpdates', 'installUpdate', 'openDownloadPage',
   'startBatch', 'batchDone', 'stopBatch', 'clearBatch', 'holdBrowser',
