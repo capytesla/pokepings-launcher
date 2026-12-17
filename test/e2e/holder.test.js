@@ -113,6 +113,12 @@ scenario('the launcher panel runs the batches: Start, the batch message, Done', 
   await page.waitForSelector('#hold-run:not([hidden])');
   const minimized = () => app.main(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /launcher/.test(w.webContents.getURL()))?.isMinimized());
   await until('launcher out of the way', minimized, (m) => m === true);
+  // It stays down while the browser opens and the person works in it.
+  await until('a browser on screen', () => app.browsers(), (l) => l.length === 1 && l[0].visible);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(await minimized(), true, 'the launcher came back over the captcha');
+    await new Promise((r) => setTimeout(r, 300));
+  }
   await until('the batch message', () => page.textContent('#hold-say'), (t) => /Solve all captchas in the 1 window/.test(t));
   assert.equal(await page.textContent('#hold-step'), '0 of 2 held');
   await until('Done can be pressed', () => page.isEnabled('#hold-done'));

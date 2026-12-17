@@ -350,7 +350,8 @@ class BrowserWindowView extends EventEmitter {
    */
   quietly(fn, graceMs = 0) {
     const before = BaseWindow.getFocusedWindow();
-    if (!before || before === this.win) { fn(); return; }
+    // A minimized window (the launcher during a queue batch) is not handed the focus: that would bring it back up.
+    if (!before || before === this.win || before.isMinimized()) { fn(); return; }
     this.handBack = { to: before, until: Date.now() + graceMs };
     try { fn(); } finally { this.returnFocus(); }
   }
@@ -375,7 +376,7 @@ class BrowserWindowView extends EventEmitter {
     const { to, until } = this.handBack ?? {};
     if (!to) return false;
     if (Date.now() > until) this.handBack = null;
-    if (this.closed || to.isDestroyed() || !this.win.isFocused()) return false;
+    if (this.closed || to.isDestroyed() || to.isMinimized() || !this.win.isFocused()) return false;
     to.focus();
     return true;
   }
