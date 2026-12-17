@@ -5,7 +5,8 @@ const {
   isAllowedUrl, isAllowedFromPage, errorPageUrl, realUrl, nextZoom, shortcutFor, fitBounds, restoredBounds,
 } = require('../../src/main/browser/window');
 
-const key = (k, mods = {}) => shortcutFor({ type: 'keyDown', key: k, ...mods })?.[0] ?? null;
+// Windows keys; the Mac's have their own test below. Passed explicitly, so the tests read the same on a Mac.
+const key = (k, mods = {}) => shortcutFor({ type: 'keyDown', key: k, ...mods }, false)?.[0] ?? null;
 const ctrl = { control: true };
 
 test('only web, file, blank and internal addresses load', () => {
@@ -48,8 +49,8 @@ test('shortcuts', () => {
   assert.equal(key('Tab', { control: true, shift: true }), 'previousTab');
   assert.equal(key('F11'), 'fullscreen');
   assert.equal(key('ArrowLeft', { alt: true }), 'back');
-  assert.deepEqual(shortcutFor({ type: 'keyDown', key: 'F5', ...ctrl }), ['reload', { hard: true }]);
-  assert.deepEqual(shortcutFor({ type: 'keyDown', key: '3', code: 'Digit3', ...ctrl }), ['tabNumber', { number: 3 }]);
+  assert.deepEqual(shortcutFor({ type: 'keyDown', key: 'F5', ...ctrl }, false), ['reload', { hard: true }]);
+  assert.deepEqual(shortcutFor({ type: 'keyDown', key: '3', code: 'Digit3', ...ctrl }, false), ['tabNumber', { number: 3 }]);
   assert.equal(key('+', { control: true, shift: true }), 'zoomIn');
   assert.equal(key('0', ctrl), 'zoomReset');
 });
