@@ -391,7 +391,7 @@
   $('launch-form').addEventListener('submit', (e) => e.preventDefault());
   for (const field of [link, count]) {
     field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.ctrlKey && !e.isComposing) { e.preventDefault(); PP.launch(); }
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); PP.launch(); }
     });
   }
 

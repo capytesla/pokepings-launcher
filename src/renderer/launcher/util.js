@@ -1,4 +1,12 @@
 'use strict';
+// On a Mac the window buttons sit on the left, and Cmd does what Ctrl does here.
+if (/^Mac/i.test(navigator.platform)) document.documentElement.classList.add('mac');
+if (/^Mac/i.test(navigator.platform)) {
+  // Tooltips name the Mac's keys.
+  addEventListener('DOMContentLoaded', () => {
+    for (const node of document.querySelectorAll('[title*="Ctrl+"]')) node.title = node.title.replaceAll('Ctrl+', '⌘');
+  });
+}
 const PP = window.PP = { api: window.pokepings, state: null };
 
 // Same list as PROFILE_COLORS in src/main/store.js, which refuses anything else.

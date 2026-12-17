@@ -29,8 +29,11 @@ class BrowserManager extends EventEmitter {
     this.dirty = new Set();
     this.changeTimer = null;
     this.batch = null;              // { info(profileId), done() } of the queue holder, for the browsers' Done button
-    // Electron's default menu would add its own Ctrl+R, Ctrl+W and zoom keys on top of ours.
-    Menu.setApplicationMenu(null);
+    // Electron's default menu would add its own Ctrl+R, Ctrl+W and zoom keys on top of ours. A Mac needs a menu
+    // for Cmd+Q, Cmd+H and copy and paste, so it gets one with only those.
+    Menu.setApplicationMenu(process.platform === 'darwin'
+      ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }])
+      : null);
   }
 
   /** `tabbed`: open it as a tab of the shared window instead of a window of its own. */

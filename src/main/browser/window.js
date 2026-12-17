@@ -121,8 +121,20 @@ function nextZoom(current, direction) {
 
 const REPEATABLE = new Set(['nextTab', 'previousTab', 'zoomIn', 'zoomOut']);
 
-/** Maps a before-input-event input to [command, payload], or null when the page should get the key. */
-function shortcutFor({ type, key = '', code = '', control, shift, alt, meta }) {
+const IS_MAC = process.platform === 'darwin';
+
+/**
+ * Maps a before-input-event input to [command, payload], or null when the page should get the key.
+ * On a Mac, Cmd does what Ctrl does on Windows; Ctrl+Tab still switches tabs there, as in every Mac browser.
+ */
+function shortcutFor(input, mac = IS_MAC) {
+  let { control, meta } = input;
+  const { type, key = '', code = '', shift, alt } = input;
+  if (mac) {
+    if (control && !meta && key.toLowerCase() === 'tab') meta = false;
+    else if (control) return null; // Ctrl on a Mac belongs to the page
+    else { control = meta; meta = false; }
+  }
   if (type !== 'keyDown' || meta) return null;
   const k = key.toLowerCase();
   if (!control && !alt) {
@@ -266,7 +278,9 @@ class BrowserWindowView extends EventEmitter {
       ...this.fit(bounds, maximized),
       minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT, show: false, backgroundColor: DARK, title: profile.name,
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: DARK, symbolColor: SYMBOLS, height: TAB_STRIP_HEIGHT },
+      ...(IS_MAC
+        ? { trafficLightPosition: { x: 12, y: Math.round((TAB_STRIP_HEIGHT - 16) / 2) } }
+        : { titleBarOverlay: { color: DARK, symbolColor: SYMBOLS, height: TAB_STRIP_HEIGHT } }),
       ...(icon && { icon }),
     });
     this.win.removeMenu();
@@ -430,6 +444,7 @@ class BrowserWindowView extends EventEmitter {
     this.handBack = null;
     if (this.win.isMinimized()) this.win.restore();
     this.win.setAlwaysOnTop(true);
+    if (IS_MAC) app.focus({ steal: true });
     this.win.show();
     this.win.focus();
     this.win.moveTop();
@@ -1184,7 +1199,7 @@ class BrowserWindowView extends EventEmitter {
       sections.push([
         { label: 'Back', accelerator: 'Alt+Left', registerAccelerator: false, enabled: history.canGoBack(), click: when(() => history.goBack()) },
         { label: 'Forward', accelerator: 'Alt+Right', registerAccelerator: false, enabled: history.canGoForward(), click: when(() => history.goForward()) },
-        { label: 'Reload', accelerator: 'Ctrl+R', registerAccelerator: false, click: when(() => this.reload(page)) },
+        { label: 'Reload', accelerator: 'CmdOrCtrl+R', registerAccelerator: false, click: when(() => this.reload(page)) },
       ]);
     }
     sections.push([{ label: 'Inspect', click: when(() => wc.inspectElement(p.x, p.y)) }]);
@@ -1200,29 +1215,29 @@ class BrowserWindowView extends EventEmitter {
       this.item('Duplicate', 'duplicateTab', { id: tab.id }),
       this.item(tab.wc.isAudioMuted() ? 'Unmute tab' : 'Mute tab', 'toggleMute', { id: tab.id }),
       { type: 'separator' },
-      this.item('Close tab', 'closeTab', { id: tab.id }, { accelerator: 'Ctrl+W' }),
+      this.item('Close tab', 'closeTab', { id: tab.id }, { accelerator: 'CmdOrCtrl+W' }),
       { label: 'Close other tabs', enabled: others.length > 0, click: closeEach(others) },
       { label: 'Close tabs to the right', enabled: right.length > 0, click: closeEach(right) },
       { type: 'separator' },
-      this.item('Reopen closed tab', 'reopenTab', {}, { accelerator: 'Ctrl+Shift+T', enabled: this.closedTabs.length > 0 }),
+      this.item('Reopen closed tab', 'reopenTab', {}, { accelerator: 'CmdOrCtrl+Shift+T', enabled: this.closedTabs.length > 0 }),
     ];
   }
 
   appMenu() {
     return [
-      this.item('New tab', 'newTab', {}, { accelerator: 'Ctrl+T' }),
-      this.item('Reopen closed tab', 'reopenTab', {}, { accelerator: 'Ctrl+Shift+T', enabled: this.closedTabs.length > 0 }),
+      this.item('New tab', 'newTab', {}, { accelerator: 'CmdOrCtrl+T' }),
+      this.item('Reopen closed tab', 'reopenTab', {}, { accelerator: 'CmdOrCtrl+Shift+T', enabled: this.closedTabs.length > 0 }),
       { type: 'separator' },
-      this.item('Find in page', 'findOpen', {}, { accelerator: 'Ctrl+F' }),
-      this.item('Zoom in', 'zoomIn', {}, { accelerator: 'Ctrl+Plus' }),
-      this.item('Zoom out', 'zoomOut', {}, { accelerator: 'Ctrl+-' }),
-      this.item('Reset zoom', 'zoomReset', {}, { accelerator: 'Ctrl+0' }),
+      this.item('Find in page', 'findOpen', {}, { accelerator: 'CmdOrCtrl+F' }),
+      this.item('Zoom in', 'zoomIn', {}, { accelerator: 'CmdOrCtrl+Plus' }),
+      this.item('Zoom out', 'zoomOut', {}, { accelerator: 'CmdOrCtrl+-' }),
+      this.item('Reset zoom', 'zoomReset', {}, { accelerator: 'CmdOrCtrl+0' }),
       this.item('Full screen', 'fullscreen', {}, { accelerator: 'F11' }),
       { type: 'separator' },
       this.item('Open launcher', 'openLauncher'),
       this.item('Developer tools', 'devTools', {}, { accelerator: 'F12' }),
       { type: 'separator' },
-      this.item('Close window', 'closeWindow', {}, { accelerator: 'Ctrl+Shift+W' }),
+      this.item('Close window', 'closeWindow', {}, { accelerator: 'CmdOrCtrl+Shift+W' }),
     ];
   }
 }

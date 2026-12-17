@@ -86,7 +86,9 @@ function showLauncher() {
     width: 1120, height: 740, minWidth: 880, minHeight: 600,
     show: false, backgroundColor: '#0b0915', title: 'PokePings Launcher',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0b0915', symbolColor: '#a8a3bd', height: 43 },
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 14 } }
+      : { titleBarOverlay: { color: '#0b0915', symbolColor: '#a8a3bd', height: 43 } }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/launcher.js'),
       sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
@@ -171,7 +173,7 @@ function keepCookiesOnDisk(ses) {
 }
 
 function start() {
-  app.setAppUserModelId('com.pokepings.launcher');
+  if (process.platform === 'win32') app.setAppUserModelId('com.pokepings.launcher');
   const existing = fs.existsSync(path.join(app.getPath('userData'), 'launcher.json'));
   store = new Store(app.getPath('userData'));
   store.load();
@@ -196,6 +198,7 @@ function start() {
     if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.webContents.send('launcher:turn', id, 'near');
   });
   holder.on('turn', (id) => {
+    if (process.platform === 'darwin') app.dock?.bounce('critical');
     if (launcherWindow && !launcherWindow.isDestroyed()) {
       launcherWindow.flashFrame(true);
       launcherWindow.webContents.send('launcher:turn', id);
@@ -240,6 +243,8 @@ app.on('window-all-closed', () => {
   if (holder?.count) { showLauncher(); return; }
   app.quit();
 });
+// A Mac: clicking the Dock icon with no window open brings the launcher back.
+app.on('activate', () => { if (manager && BaseWindow.getAllWindows().length === 0) showLauncher(); });
 app.on('before-quit', () => {
   if (!keeper) return;
   launcher.cancel();

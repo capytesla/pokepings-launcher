@@ -206,3 +206,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 .hold svg { width: 14px; height: 14px; }
 .hold:hover { background: rgb(61 220 132 / .16); }
 .tab:not(.active, :hover) .hold { visibility: hidden; }
+
+/* Mac: the window buttons are on the left. */
+.mac #strip { padding-right: 8px; padding-left: 76px; }
+.mac.fullscreen #strip { padding-left: 8px; }

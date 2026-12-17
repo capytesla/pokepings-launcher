@@ -570,3 +570,6 @@ dialog[open] { animation: rise .16s var(--ease); }
 #whats-new-list ul { display: grid; gap: 8px; margin: 6px 0 0; padding-left: 18px; color: var(--text); font-size: 13.5px; line-height: 20px; }
 .whats-new .btn.whats-new-ok { background: var(--ping); border-color: transparent; color: var(--on-ping); font-weight: 700; }
 #whats-new-list li { list-style: disc; }
+
+/* ---- Mac: the window buttons are on the left ---- */
+.mac .titlebar { padding: 0 16px 0 84px; }

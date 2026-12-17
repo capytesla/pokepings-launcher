@@ -66,6 +66,24 @@ nsis:
   deleteAppDataOnUninstall: false   # build/installer.nsh asks instead
   differentialPackage: false
 
+mac:
+  icon: build/logo-source.png
+  # The zip; the dmg names itself below.
+  artifactName: PokePings-Launcher-${version}-${arch}-mac.${ext}
+  category: public.app-category.utilities
+  darkModeSupport: true
+  # Not signed with an Apple Developer ID yet: "-" signs it ad hoc, which Apple silicon needs to run it at all.
+  # Gatekeeper still warns the first time (right-click > Open). With an account, set CSC_LINK, CSC_KEY_PASSWORD
+  # and the notarize settings instead.
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+    - { target: zip, arch: [arm64, x64] }
+
+dmg:
+  artifactName: PokePings-Launcher-${version}-${arch}.${ext}
+
 portable:
   artifactName: PokePings-Launcher-Portable-${version}.${ext}
   requestExecutionLevel: user

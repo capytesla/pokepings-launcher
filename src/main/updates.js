@@ -17,7 +17,8 @@ const FEED = { provider: 'github', owner: 'capytesla', repo: 'pokepings-launcher
  */
 class Updates extends EventEmitter {
   constructor({
-    app, store, shell, portable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR),
+    // The Mac app is not signed yet, and macOS only lets a signed app replace itself: it says when one is out instead.
+    app, store, shell, portable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR) || process.platform === 'darwin',
     // Required only when a check runs, so a copy that never checks never loads it. Tests pass their own.
     loadUpdater = () => require('electron-updater').autoUpdater,
   }) {

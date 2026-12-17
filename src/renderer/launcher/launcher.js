@@ -36,7 +36,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open], :popover-open')) return;
-    if (e.key === 'Enter' && e.ctrlKey) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       PP.launch();
     } else if (e.key === 'Escape' && !e.defaultPrevented) {

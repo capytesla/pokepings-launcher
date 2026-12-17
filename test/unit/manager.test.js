@@ -78,3 +78,16 @@ test('a maximized window restores to something smaller than the screen', () => {
   const small = { x: 0, y: 0, width: 500, height: 500 };
   assert.deepEqual(restoredBounds(small, area), small);
 });
+
+test('on a Mac, Cmd does what Ctrl does, and Ctrl+Tab still switches tabs', () => {
+  const mac = (k, mods = {}) => shortcutFor({ type: 'keyDown', key: k, ...mods }, true)?.[0] ?? null;
+  assert.equal(mac('w', { meta: true }), 'closeTab');
+  assert.equal(mac('t', { meta: true, shift: true }), 'reopenTab');
+  assert.equal(mac('r', { meta: true }), 'reload');
+  assert.equal(mac('tab', { control: true }), 'nextTab');
+  assert.equal(mac('w', { control: true }), null, 'Ctrl+W goes to the page on a Mac');
+  assert.equal(mac('ArrowLeft', { alt: true }), 'back');
+  // Windows is unchanged.
+  assert.equal(shortcutFor({ type: 'keyDown', key: 'w', meta: true }, false), null);
+  assert.equal(shortcutFor({ type: 'keyDown', key: 'w', control: true }, false)?.[0], 'closeTab');
+});

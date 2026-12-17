@@ -1,0 +1,35 @@
+name: Mac build
+
+# Builds the Mac app for testing. It is uploaded as a workflow artifact only, never to the release page.
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the Mac app (dmg and zip, Apple silicon and Intel)
+        run: npx electron-builder --mac --publish never
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/PokePings-Launcher-*.dmg
+            dist/PokePings-Launcher-*-mac.zip

@@ -373,7 +373,7 @@
 
   view.addEventListener('keydown', (e) => {
     const typing = e.target.matches('input[type="text"], input[type="number"]');
-    if (e.key === 'a' && e.ctrlKey && !typing) {
+    if (e.key === 'a' && (e.ctrlKey || e.metaKey) && !typing) {
       e.preventDefault();
       for (const id of ids()) selected.add(id);
       PP.renderProfiles();

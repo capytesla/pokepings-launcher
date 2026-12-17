@@ -1,4 +1,12 @@
 'use strict';
+// On a Mac the window buttons sit on the left, and Cmd does what Ctrl does here.
+if (/^Mac/i.test(navigator.platform)) document.documentElement.classList.add('mac');
+if (/^Mac/i.test(navigator.platform)) {
+  // Tooltips name the Mac's keys.
+  addEventListener('DOMContentLoaded', () => {
+    for (const node of document.querySelectorAll('[title*="Ctrl+"]')) node.title = node.title.replaceAll('Ctrl+', '⌘');
+  });
+}
 const ui = window.browserUI;
 const $ = (id) => document.getElementById(id);
 const run = (name, payload) => Promise.resolve(ui.command(name, payload)).catch((e) => console.error(name, e));
@@ -246,7 +254,7 @@ function onTabKey(e, id) {
     e.preventDefault();
     closedByKey = true;
     run('closeTab', { id });
-  } else if (e.ctrlKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault();
     const to = at + (e.key === 'ArrowLeft' ? -1 : 1);
     if (to >= 0 && to < state.tabs.length) run('moveTab', { id, index: to });
@@ -493,7 +501,7 @@ function renderToolbar() {
     reload.dataset.loading = String(loading);
     setIcon(reload, loading ? 'close' : 'reload');
     reload.setAttribute('aria-label', loading ? 'Stop loading' : 'Reload');
-    reload.title = loading ? 'Stop (Esc)' : 'Reload (Ctrl+R)';
+    reload.title = loading ? 'Stop (Esc)' : `Reload (${document.documentElement.classList.contains('mac') ? '⌘' : 'Ctrl+'}R)`;
   }
   const percent = Math.round(state.zoom <= 5 ? state.zoom * 100 : state.zoom); // 1.1 and 110 both mean 110%
   $('zoom').hidden = !percent || percent === 100;
