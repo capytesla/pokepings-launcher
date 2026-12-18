@@ -25,6 +25,14 @@ jobs:
       - run: npm test
       - name: Build the Mac app (dmg and zip, Apple silicon and Intel)
         run: npx electron-builder --mac --publish never
+      # A broken signature makes macOS say the app "has been modified" and offer only Move to Bin.
+      - name: The signature is intact
+        run: |
+          for app in dist/mac*/*.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
+          for dmg in dist/*.dmg; do
+            mnt=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+            codesign --verify --deep --strict --verbose=2 "$mnt"/*.app; hdiutil detach "$mnt" >/dev/null
+          done
       # Plain names: -Mac for Apple silicon, -Mac-Intel for Intel. latest-mac.yml is changed to match.
       - name: Name the files -Mac and -Mac-Intel
         run: |

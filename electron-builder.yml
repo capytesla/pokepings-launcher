@@ -36,6 +36,9 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   # Cookies and saved logins are encrypted with the user's Windows account (DPAPI).
   enableCookieEncryption: true
+  # Flipping the fuses changes the Mac app after scripts/after-pack.cjs signed it, which macOS then rejects as
+  # "modified". This signs it ad hoc again right after the flip (Mac only; it does nothing on Windows).
+  resetAdHocDarwinSignature: true
   # grantFileProtocolExtraPrivileges stays on: turning it off stops loadFile from reading our own pages in app.asar.
 
 # The kept languages also decide what websites see as the browser language, so the common ones stay.
